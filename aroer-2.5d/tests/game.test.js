@@ -200,8 +200,8 @@ test('colisões impedem atravessar obstáculos e preservam movimento por eixo li
   engine.state.inDungeon=true;engine.state.dungeonBossId='minotaur';
   assert.equal(engine.isBlockedPosition(10,-8,.5),true);
   assert.equal(engine.isBlockedPosition(0,-8,.5),false);
-  engine.player.x=8.9;engine.player.z=-6.9;engine.player.speed=7.5;
-  engine.tick(.04,{movement:{x:1,z:-1}});
-  assert.ok(engine.player.x>8.9,'deve deslizar pelo eixo livre');
-  assert.equal(engine.player.z,-6.9,'não deve atravessar a parede');
+  engine.player.x=8.4;engine.player.z=-6.7;engine.player.speed=7.5;
+  engine.tick(.05,{movement:{x:1,z:-1}});
+  assert.ok(engine.player.x>8.4,'deve deslizar pelo eixo livre');
+  assert.equal(engine.player.z,-6.7,'não deve atravessar a parede');
 });
