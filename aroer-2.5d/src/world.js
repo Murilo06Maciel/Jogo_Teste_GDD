@@ -213,7 +213,7 @@ export class WorldRenderer {
       }
     }
   }
-  build(region,dungeon=false,bossId=null) {
+  build(region,dungeon=false,bossId=null,settlementName='') {
     this.clearGroup(this.worldGroup);this.clearGroup(this.actorGroup);
     this.actorSprites.clear();this.labelSprites=[];
     makeGround(region,this.worldGroup,dungeon);
@@ -235,6 +235,7 @@ export class WorldRenderer {
       light.position.set(x,2.2,z);this.worldGroup.add(light);this.torchLights.push({light,flame,phase:i});
     }
     this.spawnHero();this.addStaticActors(region,dungeon);
+    if(!dungeon&&settlementName){const sign=makeLabel(settlementName,'#f0dcb9');sign.scale.set(8,.95,1);sign.position.set(0,4.6,14);this.actorGroup.add(sign);this.labelSprites.push(sign);}
     if(dungeon) {
       const sigil=new THREE.Mesh(new THREE.RingGeometry(2.2,2.7,48),new THREE.MeshBasicMaterial({color:region.palette.magic,transparent:true,opacity:.5,side:THREE.DoubleSide}));
       sigil.rotation.x=-Math.PI/2;sigil.position.set(0,.07,-5);this.worldGroup.add(sigil);
@@ -244,7 +245,7 @@ export class WorldRenderer {
       }
     }
     this.markerGroup=new THREE.Group();this.worldGroup.add(this.markerGroup);this.markerObjects.clear();this.markerKey='';
-    this.stateKey=region.id+(dungeon?'-dungeon-'+(bossId||'main'):'-hub');
+    this.stateKey=region.id+(dungeon?'-dungeon-'+(bossId||'main'):'-hub-'+settlementName);
   }
   spawnHero() {
     const texture=spriteSheet('hero','#7d2937',this.heroGear||'#536d9e');
@@ -384,8 +385,8 @@ export class WorldRenderer {
   update(state,dt) {
     this.time+=dt;
     const region=REGIONS[state.regionIndex]||REGIONS[0];
-    const key=region.id+(state.inDungeon?'-dungeon-'+(state.boss?.id||state.dungeonBossId||'main'):'-hub');
-    if(this.stateKey!==key)this.build(region,state.inDungeon,state.boss?.id||state.dungeonBossId||null);
+    const key=region.id+(state.inDungeon?'-dungeon-'+(state.boss?.id||state.dungeonBossId||'main'):'-hub-'+(state.settlementName||region.settlements[0]));
+    if(this.stateKey!==key)this.build(region,state.inDungeon,state.boss?.id||state.dungeonBossId||null,state.settlementName||region.settlements[0]);
     this.updateActors(state,dt);this.updateLighting(state,dt);this.updateMarkers(state);
     const p=state.player;
     const cameraTarget=new THREE.Vector3(p.x+6,0,p.z+7);
