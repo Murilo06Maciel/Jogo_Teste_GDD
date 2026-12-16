@@ -248,9 +248,24 @@ export class GameEngine {
       this.notify('Nível '+p.level+' alcançado. Você recebeu 1 ponto de habilidade.','success');
     }
   }
-  startDungeon() {
+  startQuironTrial() {
+    if(this.state.regionId!=='heliaca'||this.state.storyFlags.quironTrial||this.state.inDungeon) return false;
+    this.state.inDungeon=true;this.state.room='training';this.state.dungeonStage='boss';this.state.enemies=[];
+    this.state.boss={id:'quiron_trial',name:'Quíron — Teste de Disciplina',title:'Um duelo, não uma execução',kind:'quiron',hp:115,maxHp:115,damage:8,x:0,z:-5,isBoss:true,phase:1,phases:1,attackTimer:2,telegraph:0,arena:'Pátio de Treinamento',quote:'Agora... você está começando a entender.'};
+    this.player.hp=this.player.maxHp;this.player.stamina=this.player.maxStamina;
+    this.queueDialog([{speaker:'Quíron',text:'Mostre o que aprendeu. Ataque, bloqueie e esquive. Esta luta termina quando eu reconhecer sua disciplina.'}],'quiron-trial');
+    this.emit('world',{type:'training-enter'});return true;
+  }
+  startDungeon(bossId=null) {
     if(this.state.inDungeon||this.state.pendingDecision) return false;
     const region=this.region;
+    if(region.id==='heliaca' && !this.state.storyFlags.quironTrial) { this.notify('Quíron exige um teste de disciplina antes das três dungeons.','warning'); return false; }
+    if(region.id==='heliaca') {
+      const available=(region.bosses||[]).filter(b=>!this.state.bossesDefeated.includes(b.id));
+      const selected=available.find(b=>b.id===bossId)||available[0];
+      if(!selected) { this.finishRegion(); return false; }
+      this.state.dungeonBossId=selected.id;
+    }
     this.state.inDungeon=true;this.state.room='dungeon';this.state.dungeonStage='gauntlet';
     this.state.enemies=[];
     this.player.x=0;this.player.z=9;
@@ -262,7 +277,7 @@ export class GameEngine {
   spawnDungeonBoss() {
     const region=this.region;
     const queue=region.bosses||[region.mainBoss];
-    const next=queue.find(b=>!this.state.bossesDefeated.includes(b.id));
+    const next=region.id==='heliaca' ? queue.find(b=>b.id===this.state.dungeonBossId) : queue.find(b=>!this.state.bossesDefeated.includes(b.id));
     if(!next) {this.finishRegion();return;}
     const base=BOSS_LIBRARY[next.id];
     this.state.boss={
@@ -300,6 +315,14 @@ export class GameEngine {
   defeatBoss() {
     const defeated=this.state.boss;
     if(!defeated) return;
+    if(defeated.id==='quiron_trial') {
+      this.state.boss=null;this.state.inDungeon=false;this.state.room='hub';this.state.dungeonStage='closed';
+      this.state.storyFlags.quironTrial=true;this.state.storyFlags.quironTrained=true;
+      this.addItem('iron_sword',1);this.addItem('light_armor',1);this.player.weapon='iron_sword';this.player.weaponName='Espada de Quíron';this.player.damage=20;this.player.armor='light_armor';this.player.defense=3;
+      this.player.hp=this.player.maxHp;this.player.stamina=this.player.maxStamina;
+      this.queueDialog([{speaker:'Quíron',text:'Agora... você está começando a entender. Leve esta espada e esta armadura. O aço não decide por você; apenas revela o que aprendeu.'}],'quiron-reward');
+      this.notify('Quíron reconheceu seu treinamento. Equipamento inicial recebido.','success');return;
+    }
     if(!this.state.bossesDefeated.includes(defeated.id)) this.state.bossesDefeated.push(defeated.id);
     this.state.boss=null;this.player.hp=Math.min(this.player.maxHp,this.player.hp+18);
     this.player.gold+=35;this.gainXp(80);
@@ -310,43 +333,15 @@ export class GameEngine {
     const queue=this.region.bosses||[this.region.mainBoss];
     const remaining=queue.filter(b=>!this.state.bossesDefeated.includes(b.id));
     if(remaining.length) {
-      this.queueDialog([
-        {speaker:defeated.name,text:defeated.quote||'A verdade permanece, mesmo quando a força falha.'},
-        {speaker:'Narrador',text:'Uma nova passagem se abre. Ainda há provas a buscar.'}
-      ],'boss-next');
-      this.state.boss= null;
-      this.spawnDungeonBoss();
-      return;
+      if(this.state.regionId==='heliaca') {
+        this.state.boss=null;this.state.inDungeon=false;this.state.room='hub';this.state.dungeonStage='closed';
+        this.queueDialog([{speaker:defeated.name,text:defeated.quote||'A verdade permanece, mesmo quando a força falha.'},{speaker:'Narrador',text:'O caminho de volta está aberto. As outras provas aguardam em dungeons diferentes.'}],'boss-next');
+        this.notify('Ainda faltam '+remaining.length+' guardiões: '+remaining.map(b=>b.name).join(', '),'story');
+        return;
+      }
+      this.state.boss=null;this.spawnDungeonBoss();return;
     }
-    this.finishRegion();
-  }
-  finishRegion() {
-    this.state.boss=null;this.state.enemies=[];this.state.inDungeon=false;this.state.room='hub';
-    this.state.dungeonStage='complete';this.state.pendingDecision=true;
-    if(this.state.regionId==='aroer' && !this.state.storyFlags.quironTrained) {
-      this.state.storyFlags.quironTrained=true;
-      this.queueDialog([
-        {speaker:'Narrador',text:'O príncipe escapa da capital e cresce em uma vila distante. Artur fica para trás. Por muitos anos, o destino do capitão permanece desconhecido.'},
-        {speaker:'Narrador',text:'Na Helíaca, uma cidade foi tomada por criaturas e o príncipe percebe que coragem sem preparo não basta.'},
-        {speaker:'Nikos',text:'Procure Quíron. Ele pode ensinar você a lutar, mas não vai fazer isso por piedade.'}
-      ],'timeskip');
-    } else if(this.state.regionId==='heliaca') {
-      this.queueDialog([
-        {speaker:'Quíron',text:'Agora você trouxe as três provas. A cabeça de Medusa, a corrente de Cérbero e os chifres do Minotauro carregam o mesmo selo.'},
-        {speaker:'Quíron',text:'A cidade está em colapso. Talvez seja hora de ensinar pessoas comuns a se defenderem.'}
-      ],'quiron-return');
-      this.state.storyFlags.heliacaCitizens=true;
-    } else if(this.state.regionId==='vampiric') {
-      this.state.storyFlags.theronRevealed=true;
-      this.queueDialog([
-        {speaker:'Lorde Vampiro',text:'A Ordem me ofereceu registros e acesso. Eu ofereci a ela aquilo que desejava estudar: a transformação de um reino inteiro.'},
-        {speaker:'Narrador',text:'A passagem para Aroer se abre. O reino que você deixou para trás está agora sob o domínio da Ordem.'}
-      ],'return-home');
-    } else if(this.state.regionId==='return') {
-      this.state.pendingDecision=true;
-      this.emit('ending-ready',{options:this.region.decision.options});
-    }
-    if(this.state.regionId!=='return') this.emit('decision-ready',{decision:this.region.decision});
+    this.finishRegion();    if(this.state.regionId!=='return') this.emit('decision-ready',{decision:this.region.decision});
     this.notify('Guardião derrotado. A região aguarda sua decisão.','success');
   }
   makeDecision(optionId) {
@@ -374,7 +369,6 @@ export class GameEngine {
     this.player.x=0;this.player.z=9;this.player.hp=this.player.maxHp;this.player.stamina=this.player.maxStamina;
     this.state.chapter=Math.min(CHAPTERS.length-1,this.state.chapter+1);
     this.state.dayTime=region.id==='vampiric'||region.id==='return'?.82:.35;
-    this.spawnEnemies(3);
     this.emit('world',{type:'region-change',region:region.id});
     this.queueDialog([
       {speaker:'Narrador',text:'Capítulo: '+region.chapter+'.'},
@@ -410,12 +404,19 @@ export class GameEngine {
     }
     if(target==='merchant') {this.emit('merchant',{items:ITEM_LIBRARY.filter(i=>['potion','royal_sword','heavy_blade','light_armor','guardian_armor','night_cloak'].includes(i.id))});return;}
     if(target==='training') {this.emit('skills',{trees:SKILL_TREES});return;}
+    if(target==='questboard') {this.emit('questboard',{});return;}
     if(target==='nearest' && this.state.inDungeon && this.state.dungeonStage==='boss' && !this.state.boss) return this.spawnDungeonBoss();
     if(target==='nearest' && this.state.inDungeon && this.state.dungeonStage==='gauntlet') return this.notify('Explore a câmara e derrote os guardiões menores.','info');
     const region=this.region;
     const npc=target==='nearest'?null:target;
     const quest=SIDE_QUESTS.find(q=>q.id===npc);
     if(quest) {this.emit('quest-detail',{quest,status:this.state.questProgress[quest.id]||null});return;}
+    const character=NPCS.find(item=>item.id===npc && item.region===this.state.regionId);
+    if(character) {
+      this.queueDialog([{speaker:character.name,text:character.lines[0]||'A região aguarda alguém disposto a ouvir.'},...(character.lines[1]?[{speaker:character.name,text:character.lines[1]}]:[])],'npc');
+      if(character.id==='quiron'&&!this.state.storyFlags.quironTrial) this.notify('Quíron: conclua o treinamento e inicie o teste de disciplina.','story');
+      return;
+    }
     const generic=[
       {speaker:'Morador',text:'A Ordem nunca precisou marchar em nossas ruas. Bastou fazer com que deixássemos de confiar uns nos outros.'},
       {speaker:'Príncipe',text:'Vou procurar as provas antes de escolher um lado.'}
@@ -424,7 +425,7 @@ export class GameEngine {
     this.queueDialog(intro.length?intro:generic,'npc');
     this.state.storyFlags['talked_'+region.id]=true;
     if(region.id==='heliaca'&&!this.state.storyFlags.quironTrained) {
-      this.state.storyFlags.quironTrained=true;
+      this.state.storyFlags.quironTrained=false;
       this.queueDialog([{speaker:'Quíron',text:'Seu braço ainda não conhece o peso de uma espada. Aprenda a atacar, defender e esquivar. Depois enfrentarei você, não para matar, mas para testar sua disciplina.'}],'training-intro');
     }
   }
