@@ -294,12 +294,13 @@ export class GameEngine {
     const p=this.player,d=distance(p,boss);
     boss.flash=Math.max(0,(boss.flash||0)-dt);
     const nextPhase=boss.hp<=boss.maxHp*.28?3:boss.hp<=boss.maxHp*.62?2:1;
-    if(nextPhase>boss.phase && boss.phases>1) {
+    if(Math.min(nextPhase,boss.phases)>boss.phase && boss.phases>1) {
       boss.phase=Math.min(nextPhase,boss.phases);boss.attackTimer=.7;
       this.emit('effect',{type:'profane',x:boss.x,z:boss.z});
       this.queueDialog([{speaker:boss.name,text:boss.phase===3?'A Magia Profanada rompe os limites da arena.':'A criatura muda de estratégia. O confronto entra em uma nova fase.'}],'boss-phase');
     }
-    if(d>3.4) {
+    const attackRange=['giant','pharaoh','druid','occult','theron','troll'].includes(boss.kind)?7.4:3.4;
+    if(d>attackRange) {
       const dx=p.x-boss.x,dz=p.z-boss.z,len=Math.max(.001,Math.hypot(dx,dz));
       boss.x+=dx/len*(boss.id==='icegiant'?1.5:1.1)*dt;
       boss.z+=dz/len*(boss.id==='icegiant'?1.5:1.1)*dt;
