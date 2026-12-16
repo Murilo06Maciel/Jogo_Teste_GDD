@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <meta name="theme-color" content="#141519">
+  <meta name="theme-color" content="#08090d">
   <meta name="description" content="AROER: O Príncipe Exilado — RPG de ação medieval dark fantasy 2.5D.">
   <title>AROER: O Príncipe Exilado — Edição 2.5D</title>
   <link rel="stylesheet" href="./styles.css">
@@ -59,6 +59,7 @@
       <section id="boss-hud" class="boss-hud hidden">
         <div class="boss-title"><span>GUARDIÃO</span><b id="boss-name">Guardião</b></div>
         <div class="boss-track"><i id="boss-bar"></i></div>
+        <div class="boss-posture"><span>POSTURA</span><div class="boss-posture-track"><i id="boss-posture-bar"></i></div></div>
         <small id="boss-value">100 / 100</small>
       </section>
 
@@ -75,18 +76,19 @@
       <div class="bottom-hud">
         <div class="control-hint">
           <span><kbd>W A S D</kbd> Mover</span>
+          <span><kbd>LMB / L</kbd> Atacar</span>
+          <span><kbd>RMB / K</kbd> Aparar</span>
+          <span><kbd>SHIFT</kbd> Golpe forte</span>
+          <span><kbd>SPACE</kbd> Esquivar</span>
           <span><kbd>E</kbd> Interagir</span>
-          <span><kbd>J</kbd> Diário</span>
-          <span><kbd>I</kbd> Inventário</span>
-          <span><kbd>Esc</kbd> Pausar</span>
         </div>
         <div class="combat-controls">
-          <button data-gamekey="light" class="combat-button light"><b>J</b><small>Golpe leve</small></button>
-          <button data-gamekey="heavy" class="combat-button heavy"><b>SHIFT</b><small>Golpe forte</small></button>
-          <button data-gamekey="block" class="combat-button block"><b>K</b><small>Bloquear</small></button>
-          <button data-gamekey="dodge" class="combat-button dodge"><b>SPACE</b><small>Esquivar</small></button>
-          <button data-gamekey="potion" class="combat-button potion"><b>Q</b><small>Poção</small></button>
-          <button data-gamekey="special" class="combat-button special"><b>F</b><small>Poder</small></button>
+          <button data-gamekey="light" class="combat-button light"><b>LMB</b><small>Ataque leve · L</small></button>
+          <button data-gamekey="heavy" class="combat-button heavy"><b>SHIFT</b><small>Ataque pesado</small></button>
+          <button data-gamekey="block" class="combat-button block"><b>RMB</b><small>Defesa · K</small></button>
+          <button data-gamekey="dodge" class="combat-button dodge"><b>SPACE</b><small>Esquiva</small></button>
+          <button data-gamekey="potion" class="combat-button potion"><b>Q</b><small>Poção · <i id="potion-count">3</i></small></button>
+          <button data-gamekey="special" class="combat-button special"><b>F</b><small>Magia</small></button>
         </div>
       </div>
 

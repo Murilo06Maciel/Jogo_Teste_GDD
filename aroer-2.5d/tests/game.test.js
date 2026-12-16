@@ -10,8 +10,9 @@ function newEngine(name='Teste') {
   return engine;
 }
 function oneHit(engine) {
-  engine.player.x=0;engine.player.z=-4;engine.player.damage=500;engine.player.stamina=100;engine.player.attackCooldown=0;engine.player.dodgeTimer=0;
+  engine.player.x=0;engine.player.z=-4;engine.player.facing=Math.PI;engine.player.damage=500;engine.player.stamina=100;engine.player.attackCooldown=0;engine.player.dodgeTimer=0;engine.player.attackAction=null;
   engine.attack(false);
+  for(let i=0;i<5;i++)engine.tick(.05,{});
 }
 
 test('a campanha contém as oito regiões e o retorno final',()=>{
@@ -229,4 +230,59 @@ test('reputação permite comprar com o preço já descontado',()=>{
   assert.equal(engine.buy('potion'),true);
   assert.equal(engine.player.gold,0);
   assert.equal(engine.player.inventory.potion,4);
+});
+
+
+test('golpe respeita direção, alcance e tempo de execução',()=>{
+  const engine=newEngine();
+  engine.state.enemies=[{id:'alvo',name:'Alvo',x:0,z:-2,hp:40,maxHp:40,damage:1,speed:0,attackTimer:99,telegraph:0,isBoss:false}];
+  engine.player.x=0;engine.player.z=0;engine.player.facing=Math.PI;engine.player.stamina=100;
+  assert.equal(engine.attack(false),true);
+  assert.equal(engine.state.enemies[0].hp,40,'o golpe não deve acertar antes da preparação');
+  engine.tick(.05,{});
+  assert.equal(engine.state.enemies[0].hp,40,'o golpe ainda está na preparação');
+  engine.tick(.05,{});
+  assert.ok(engine.state.enemies[0].hp<40,'o golpe deve acertar quando chega à janela ativa');
+});
+
+test('ataque não acerta um inimigo que está atrás do jogador',()=>{
+  const engine=newEngine();
+  engine.state.enemies=[{id:'alvo',name:'Alvo',x:0,z:-2,hp:40,maxHp:40,damage:1,speed:0,attackTimer:99,telegraph:0,isBoss:false}];
+  engine.player.x=0;engine.player.z=0;engine.player.facing=0;engine.player.stamina=100;
+  engine.attack(false);
+  for(let i=0;i<5;i++)engine.tick(.05,{});
+  assert.equal(engine.state.enemies[0].hp,40);
+});
+
+test('aparada perfeita interrompe o ataque e não causa dano',()=>{
+  const engine=newEngine();
+  const foe={id:'foe',name:'Guardião',x:0,z:1,hp:50,maxHp:50,damage:18,telegraph:.1,attackAngle:0,staggerTimer:0,attackTimer:0,isBoss:false};
+  engine.state.enemies=[foe];
+  engine.player.x=0;engine.player.z=0;engine.player.facing=0;engine.player.blocking=true;engine.player.blockTimer=.08;
+  const hp=engine.player.hp;
+  assert.equal(engine.damagePlayer(18,foe),0);
+  assert.equal(engine.player.hp,hp);
+  assert.ok(foe.staggerTimer>0);
+  assert.equal(foe.telegraph,0);
+});
+
+test('a defesa só protege o lado para o qual o jogador está virado',()=>{
+  const engine=newEngine();
+  const foe={x:0,z:-1,attackAngle:Math.PI};
+  engine.player.x=0;engine.player.z=0;engine.player.facing=0;engine.player.blocking=true;engine.player.blockTimer=.5;
+  const hp=engine.player.hp;
+  engine.damagePlayer(20,foe);
+  assert.equal(engine.player.hp,hp-20,'um golpe vindo de trás ignora a guarda');
+});
+
+test('esquiva consome estamina e concede uma janela curta de invulnerabilidade',()=>{
+  const engine=newEngine();
+  engine.player.x=0;engine.player.z=0;engine.player.stamina=100;
+  assert.equal(engine.dodge(1,0),true);
+  assert.equal(engine.player.stamina,80);
+  assert.ok(engine.player.invulnerable>=.34);
+  assert.ok(engine.player.dodgeTimer>0);
+  const x=engine.player.x;
+  engine.tick(.05,{});
+  assert.ok(engine.player.x>x,'a esquiva desloca o personagem durante a animação');
 });

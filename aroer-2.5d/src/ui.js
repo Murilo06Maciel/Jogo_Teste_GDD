@@ -250,12 +250,20 @@ export class GameUI {
     const day=state.dayTime;
     $('#time-value').textContent=day<.28?'Madrugada':day<.53?'Dia':day<.72?'Entardecer':'Noite';
     const quest=SIDE_QUESTS.find(q=>state.questProgress[q.id]?.active||state.questProgress[q.id]?.ready);
-    $('#objective-title').textContent=quest?quest.title:(state.inDungeon?'Dungeon: '+region.dungeon:'Objetivo principal');
-    $('#objective-text').textContent=quest?(state.questProgress[quest.id].ready?'Volte para decidir como resolver a missão.':'Evidências: '+state.questProgress[quest.id].count+'/'+state.questProgress[quest.id].goalCount):state.pendingDecision?'Converse com o conselho e defina o futuro da região.':state.inDungeon?'Derrote os inimigos e alcance a câmara do guardião.':'Explore o assentamento, aceite missões e procure a entrada da dungeon.';
+    $('#objective-title').textContent=boss?'Confronto: '+boss.name:quest?quest.title:(state.inDungeon?'Dungeon: '+region.dungeon:'Objetivo principal');
+    $('#objective-text').textContent=boss?(boss.telegraph>0?'O golpe está sendo preparado. Apare a investida com RMB/K ou saia do arco com Espaço.':'Mantenha a guarda voltada ao inimigo e ataque durante a recuperação.'):quest?(state.questProgress[quest.id].ready?'Volte para decidir como resolver a missão.':'Evidências: '+state.questProgress[quest.id].count+'/'+state.questProgress[quest.id].goalCount):state.pendingDecision?'Converse com o conselho e defina o futuro da região.':state.inDungeon?'Derrote os inimigos e alcance a câmara do guardião.':'Explore o assentamento, aceite missões e procure a entrada da dungeon.';
     const boss=state.boss;
     $('#boss-hud').classList.toggle('hidden',!boss);
-    if(boss) {$('#boss-name').textContent=boss.name;$('#boss-bar').style.width=pct(boss.hp,boss.maxHp)+'%';$('#boss-value').textContent=Math.ceil(boss.hp)+' / '+boss.maxHp;}
+    if(boss) {
+      $('#boss-name').textContent=boss.name;
+      $('#boss-bar').style.width=pct(boss.hp,boss.maxHp)+'%';
+      $('#boss-value').textContent=Math.ceil(boss.hp)+' / '+boss.maxHp;
+      $('#boss-posture-bar').style.width=Math.min(100,boss.posture||0)+'%';
+    } else $('#boss-posture-bar').style.width='0%';
     $('#boss-hud').classList.toggle('phase-two',!!(boss&&boss.phase>1));
+    $('#boss-hud').classList.toggle('telegraph',!!(boss&&boss.telegraph>0));
+    $('#potion-count').textContent=p.inventory.potion||0;
+    $('.corruption-card').classList.toggle('hidden',state.corruption<=0);
     $('#journey-status').textContent=(state.regionIndex+1)+' / '+REGIONS.length+' regiões';
   }
   render(state) {

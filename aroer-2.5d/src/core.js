@@ -36,7 +36,7 @@ export function createInitialState(name='Viajante') {
       name:name.slice(0,18)||'Viajante',x:0,z:8,facing:0,hp:100,maxHp:100,stamina:100,maxStamina:100,
       level:1,xp:0,nextXp:100,skillPoints:0,gold:45,damage:12,defense:0,speed:7.5,
       weapon:'iron_sword',armor:null,inventory:{potion:3},skills:[],weaponName:'Espada de Treino',
-      blocking:false,invulnerable:0,attackTimer:0,dodgeTimer:0,attackCooldown:0,staminaDelay:0,dead:false
+      blocking:false,blockTimer:1,invulnerable:0,attackTimer:0,attackAction:null,dodgeTimer:0,dodgeX:0,dodgeZ:1,attackCooldown:0,staminaDelay:0,moving:false,staggerTimer:0,dead:false
     },
     regionIndex:0,regionId:'aroer',settlementIndex:3,settlementName:REGIONS[0].settlements[3],chapter:0,room:'hub',inDungeon:false,dayTime:.28,gameTime:0,
     enemies:[],boss:null,bossIndex:0,bossesDefeated:[],dungeonStage:'closed',pendingDecision:false,
@@ -135,42 +135,116 @@ export class GameEngine {
     const p=this.player;
     p.invulnerable=Math.max(0,p.invulnerable-dt);
     p.attackCooldown=Math.max(0,p.attackCooldown-dt);
-    p.attackTimer=Math.max(0,p.attackTimer-dt);
-    p.dodgeTimer=Math.max(0,p.dodgeTimer-dt);
+    p.staggerTimer=Math.max(0,(p.staggerTimer||0)-dt);
     p.staminaDelay=Math.max(0,p.staminaDelay-dt);
+    p.moving=false;
     const movement=input.movement||{x:0,z:0};
     const length=Math.hypot(movement.x||0,movement.z||0);
     const nx=length>0?movement.x/length:0,nz=length>0?movement.z/length:0;
-    if(length>0 && p.dodgeTimer<=0) {
-      const nextX=clamp(p.x+nx*p.speed*dt,-24,24);
-      const nextZ=clamp(p.z+nz*p.speed*dt,-17,17);
-      if(!this.isBlockedPosition(nextX,nextZ,p.r||.65)) {
-        p.x=nextX;p.z=nextZ;
-      } else {
+
+    const wantsBlock=!!input.block&&p.dodgeTimer<=0&&!p.attackAction&&p.stamina>0;
+    if(wantsBlock&&!p.blocking)p.blockTimer=0;
+    p.blocking=wantsBlock;
+    if(p.blocking)p.blockTimer+=dt;
+    else p.blockTimer=1;
+
+    if(p.dodgeTimer>0) {
+      p.dodgeTimer=Math.max(0,p.dodgeTimer-dt);
+      if(p.dodgeTimer>0) {
+        const nextX=clamp(p.x+p.dodgeX*17*dt,-24,24);
+        const nextZ=clamp(p.z+p.dodgeZ*17*dt,-17,17);
+        if(!this.isBlockedPosition(nextX,nextZ,p.r||.65)){p.x=nextX;p.z=nextZ;}
+        else {if(!this.isBlockedPosition(nextX,p.z,p.r||.65))p.x=nextX;if(!this.isBlockedPosition(p.x,nextZ,p.r||.65))p.z=nextZ;}
+        p.moving=true;
+      }
+    } else if(length>0&&p.staggerTimer<=0) {
+      const moveScale=p.blocking ? .42 : p.attackAction ? (p.attackAction.elapsed<p.attackAction.windup ? .2 : .04) : 1;
+      const nextX=clamp(p.x+nx*p.speed*moveScale*dt,-24,24);
+      const nextZ=clamp(p.z+nz*p.speed*moveScale*dt,-17,17);
+      if(!this.isBlockedPosition(nextX,nextZ,p.r||.65)){p.x=nextX;p.z=nextZ;}
+      else {
         if(!this.isBlockedPosition(nextX,p.z,p.r||.65))p.x=nextX;
         if(!this.isBlockedPosition(p.x,nextZ,p.r||.65))p.z=nextZ;
       }
-      p.facing=Math.atan2(nx,nz);
+      if(!p.attackAction&&!p.blocking)p.facing=Math.atan2(nx,nz);
+      p.moving=true;
     }
-    p.blocking=!!input.block;
-    if (p.blocking) {p.stamina=Math.max(0,p.stamina-7*dt);p.staminaDelay=.6;}
-    else if (!p.attackTimer && !p.dodgeTimer && p.staminaDelay<=0) p.stamina=Math.min(p.maxStamina,p.stamina+22*dt);
-    if (p.hp<=0) this.respawn();
+
+    this.advancePlayerAttack(dt);
+    if(p.blocking) {
+      p.stamina=Math.max(0,p.stamina-9*dt);
+      p.staminaDelay=.5;
+      if(p.stamina<=0){p.blocking=false;p.staggerTimer=.65;this.notify('Sua guarda foi quebrada.','warning');}
+    } else if(!p.attackAction&&!p.dodgeTimer&&p.staggerTimer<=0&&p.staminaDelay<=0) {
+      p.stamina=Math.min(p.maxStamina,p.stamina+28*dt);
+    }
+
+    if(p.hp<=0)this.respawn();
     this.updateEnemies(dt);
-    if (this.state.boss) this.updateBoss(dt);
-    if (input.light) this.attack(false);
-    if (input.heavy) this.attack(true);
-    if (input.dodge) this.dodge(nx,nz);
-    if (input.interact) this.interact();
-    if (input.potion) this.usePotion();
-    if (input.special) this.useSpecial();
+    if(this.state.boss)this.updateBoss(dt);
+    if(input.light)this.attack(false);
+    if(input.heavy)this.attack(true);
+    if(input.dodge)this.dodge(nx,nz);
+    if(input.interact)this.interact();
+    if(input.potion)this.usePotion();
+    if(input.special)this.useSpecial();
     this.emit('tick',{dt,state:this.state});
+  }
+  advancePlayerAttack(dt) {
+    const p=this.player,action=p.attackAction;
+    if(!action)return;
+    action.elapsed+=dt;
+    p.attackTimer=Math.max(0,action.total-action.elapsed);
+    const activeEnd=action.windup+action.active;
+    if(!action.hit&&action.elapsed>=action.windup&&action.elapsed<=activeEnd) {
+      action.hit=true;
+      this.resolvePlayerStrike(action);
+    }
+    if(action.elapsed>=action.total) {
+      p.attackAction=null;
+      p.attackTimer=0;
+      p.attackCooldown=Math.max(p.attackCooldown,.07);
+    }
+  }
+  resolvePlayerStrike(action) {
+    const p=this.player;
+    const candidates=[...this.state.enemies,...(this.state.boss?[this.state.boss]:[])].filter(target=>{
+      if(target.hp<=0)return false;
+      const dx=target.x-p.x,dz=target.z-p.z;
+      const d=Math.hypot(dx,dz);
+      const angle=Math.atan2(dx,dz);
+      const diff=Math.atan2(Math.sin(angle-action.angle),Math.cos(angle-action.angle));
+      const radius=target.isBoss?1.15:.65;
+      return d<=action.range+radius&&Math.abs(diff)<=action.arc/2;
+    }).sort((a,b)=>distance(p,a)-distance(p,b));
+    const target=candidates[0];
+    this.emit('effect',{type:action.type==='heavy'?'heavy-swing':'light-swing',x:p.x,z:p.z,angle:action.angle,arc:action.arc,radius:action.range});
+    if(!target)return false;
+    let damage=p.damage*(action.type==='heavy'?2.05:1);
+    if(p.skills.includes('quickcut')&&action.type==='light')damage*=1.15;
+    if(p.skills.includes('edge')&&action.type==='heavy')damage*=1.2;
+    target.hp=Math.max(0,target.hp-damage);
+    target.flash=.18;
+    target.staggerTimer=Math.max(target.staggerTimer||0,target.isBoss?.18:.34);
+    target.posture=(target.posture||0)+(action.type==='heavy'?36:16);
+    if(target.posture>=100) {
+      target.posture=0;target.staggerTimer=target.isBoss?1.35:1.05;
+      target.telegraph=0;target.attackTimer=Math.max(target.attackTimer||0,.8);
+      this.emit('effect',{type:'parry',x:target.x,z:target.z});
+      this.notify(target.name+' perdeu o equilíbrio.','success');
+    }
+    this.emit('effect',{type:action.type==='heavy'?'heavy-hit':'hit',x:target.x,z:target.z});
+    if(target.hp<=0) {
+      if(target.isBoss)this.defeatBoss();
+      else this.defeatEnemy(target);
+    }
+    return true;
   }
   respawn() {
     this.player.hp=this.player.maxHp;
     this.player.stamina=this.player.maxStamina;
     this.player.x=0;this.player.z=9;
-    this.player.dead=false;this.player.blocking=false;this.player.invulnerable=1.4;
+    this.player.dead=false;this.player.blocking=false;this.player.attackAction=null;this.player.attackTimer=0;this.player.dodgeTimer=0;this.player.staggerTimer=0;this.player.invulnerable=1.4;
     if (this.state.boss) {
       this.state.boss.hp=this.state.boss.maxHp;
       this.state.boss.attackTimer=2;
@@ -183,77 +257,122 @@ export class GameEngine {
   }
   attack(heavy=false) {
     const p=this.player;
-    if(p.attackCooldown>0||p.dodgeTimer>0||p.blocking||p.stamina<(heavy?24:7)) return false;
-    p.stamina-=heavy?24:7;p.staminaDelay=.8;p.attackCooldown=heavy?.78:.42;p.attackTimer=heavy?.42:.23;
-    const targets=[...this.state.enemies,...(this.state.boss?[this.state.boss]:[])].filter(e=>e.hp>0&&distance(p,e)<(heavy?5.2:4.1));
-    targets.sort((a,b)=>distance(p,a)-distance(p,b));
-    const target=targets[0];
-    if(target) {
-      let damage=p.damage*(heavy?2.15:1);
-      if(p.skills.includes('quickcut')&&!heavy) damage*=1.15;
-      if(p.skills.includes('edge')&&heavy) damage*=1.2;
-      if(p.skills.includes('ambush')&&p.dodgeTimer>0) damage*=1.25;
-      target.hp=Math.max(0,target.hp-damage);
-      target.flash=.16;
-      this.emit('effect',{type:heavy?'heavy-hit':'hit',x:target.x,z:target.z});
-      if(target.hp<=0) {
-        if(target.isBoss) this.defeatBoss();
-        else this.defeatEnemy(target);
-      }
-    } else this.emit('effect',{type:heavy?'heavy-swing':'swing',x:p.x+Math.sin(p.facing)*2,z:p.z+Math.cos(p.facing)*2});
+    if(p.attackCooldown>0||p.dodgeTimer>0||p.blocking||p.staggerTimer>0||p.attackAction||p.stamina<(heavy?28:6))return false;
+    const config=heavy
+      ? {type:'heavy',cost:28,windup:.31,active:.15,recovery:.38,range:4.5,arc:2.2}
+      : {type:'light',cost:6,windup:.075,active:.12,recovery:.17,range:3.55,arc:1.72};
+    p.stamina-=config.cost;p.staminaDelay=.75;
+    const total=config.windup+config.active+config.recovery;
+    p.attackAction={...config,elapsed:0,total,angle:p.facing||0,hit:false};
+    p.attackTimer=total;p.attackCooldown=total+.04;
+    this.emit('combat-action',{type:config.type,angle:p.facing});
     return true;
   }
   dodge(dx=0,dz=0) {
-    const p=this.player;if(p.stamina<20||p.dodgeTimer>0) return false;
-    p.stamina-=20;p.staminaDelay=.7;p.dodgeTimer=.32;p.invulnerable=.43;
-    const vx=Math.hypot(dx,dz)>0?dx:Math.sin(p.facing);
-    const vz=Math.hypot(dx,dz)>0?dz:Math.cos(p.facing);
-    const nextX=clamp(p.x+vx*2.8,-24,24),nextZ=clamp(p.z+vz*2.8,-17,17);
-    if(!this.isBlockedPosition(nextX,nextZ,p.r||.65)) {p.x=nextX;p.z=nextZ;}
-    else {if(!this.isBlockedPosition(nextX,p.z,p.r||.65))p.x=nextX;if(!this.isBlockedPosition(p.x,nextZ,p.r||.65))p.z=nextZ;}
-    if(p.skills.includes('roll')) p.invulnerable+=.12;
-    if(p.skills.includes('flow')) p.stamina=Math.min(p.maxStamina,p.stamina+7);
-    this.emit('effect',{type:'dodge',x:p.x,z:p.z});
+    const p=this.player;
+    if(p.stamina<20||p.dodgeTimer>0||p.staggerTimer>0)return false;
+    p.stamina-=20;p.staminaDelay=.7;p.dodgeTimer=.2;p.invulnerable=.34;
+    const length=Math.hypot(dx,dz);
+    p.dodgeX=length>0?dx/length:Math.sin(p.facing);
+    p.dodgeZ=length>0?dz/length:Math.cos(p.facing);
+    p.attackAction=null;p.attackTimer=0;p.blocking=false;
+    if(p.skills.includes('roll'))p.invulnerable+=.12;
+    if(p.skills.includes('flow'))p.stamina=Math.min(p.maxStamina,p.stamina+7);
+    p.moving=true;
+    this.emit('effect',{type:'dodge',x:p.x,z:p.z,angle:Math.atan2(p.dodgeX,p.dodgeZ)});
     return true;
   }
-  setBlock(value){this.input.block=!!value;this.player.blocking=!!value}
+  setBlock(value) {
+    this.input.block=!!value;
+    this.player.blocking=!!value;
+    if(value)this.player.blockTimer=0;
+  }
   updateEnemies(dt) {
     const p=this.player;
     for(const enemy of this.state.enemies) {
-      if(enemy.hp<=0) continue;
-      const d=distance(p,enemy);
-      if(d>2.35) {
-        const dx=p.x-enemy.x,dz=p.z-enemy.z,len=Math.max(.001,Math.hypot(dx,dz));
-        enemy.x+=dx/len*enemy.speed*dt;enemy.z+=dz/len*enemy.speed*dt;enemy.facing=Math.atan2(dx,dz);
+      if(enemy.hp<=0)continue;
+      enemy.staggerTimer=Math.max(0,(enemy.staggerTimer||0)-dt);
+      enemy.flash=Math.max(0,(enemy.flash||0)-dt);
+      if(enemy.staggerTimer>0)continue;
+      const dx=p.x-enemy.x,dz=p.z-enemy.z,d=Math.hypot(dx,dz)||.001;
+      const angle=Math.atan2(dx,dz);
+      enemy.facing=angle;
+      if(enemy.telegraph>0) {
+        enemy.telegraph=Math.max(0,enemy.telegraph-dt);
+        if(enemy.telegraph===0) {
+          const currentDistance=distance(p,enemy);
+          const currentAngle=Math.atan2(p.x-enemy.x,p.z-enemy.z);
+          const diff=Math.atan2(Math.sin(currentAngle-enemy.attackAngle),Math.cos(currentAngle-enemy.attackAngle));
+          if(currentDistance<=(enemy.attackRange||2.8)&&Math.abs(diff)<=(enemy.attackArc||1.55)/2) {
+            this.damagePlayer(enemy.damage,enemy);
+          }
+          enemy.recoveryTimer=.42;
+        }
+        continue;
+      }
+      if(enemy.recoveryTimer>0){enemy.recoveryTimer=Math.max(0,enemy.recoveryTimer-dt);continue;}
+      const range=enemy.attackRange||2.45;
+      if(d>range*.9) {
+        const speed=enemy.speed||1.7;
+        const nextX=clamp(enemy.x+dx/d*speed*dt,-23,23);
+        const nextZ=clamp(enemy.z+dz/d*speed*dt,-16,16);
+        if(!this.isBlockedPosition(nextX,nextZ,.45)){enemy.x=nextX;enemy.z=nextZ;}
+        else {if(!this.isBlockedPosition(nextX,enemy.z,.45))enemy.x=nextX;if(!this.isBlockedPosition(enemy.x,nextZ,.45))enemy.z=nextZ;}
+        enemy.moving=true;
       } else {
+        enemy.moving=false;
         enemy.attackTimer-=dt;
         if(enemy.attackTimer<=0) {
-          enemy.telegraph=.35;
-          enemy.attackTimer=1.4+Math.random()*.5;
-        }
-        if(enemy.telegraph>0) {
-          enemy.telegraph-=dt;
-          if(enemy.telegraph<=0&&distance(p,enemy)<2.7) this.damagePlayer(enemy.damage,enemy);
+          enemy.attackAngle=angle;enemy.telegraph=.48;enemy.attackTimer=1.45+Math.random()*.35;
+          this.emit('effect',{type:'enemy-telegraph',x:enemy.x,z:enemy.z,angle,arc:enemy.attackArc||1.55,radius:range+.35});
         }
       }
     }
   }
   damagePlayer(amount,source) {
     const p=this.player;
-    if(p.invulnerable>0) return;
-    const blocked=p.blocking && p.stamina>0;
+    if(p.invulnerable>0)return 0;
+    const sourceX=Number.isFinite(source?.x)?source.x:p.x;
+    const sourceZ=Number.isFinite(source?.z)?source.z:p.z;
+    const incoming=Number.isFinite(source?.attackAngle)?source.attackAngle:Math.atan2(sourceX-p.x,sourceZ-p.z);
+    const facingDiff=Math.atan2(Math.sin(incoming-(p.facing||0)),Math.cos(incoming-(p.facing||0)));
+    const facingSource=Math.abs(facingDiff)<=1.28;
+    const canGuard=p.blocking&&p.stamina>0&&facingSource;
     let damage=amount;
-    if(blocked) damage*=p.skills.includes('ironwall')?.2:.45;
-    damage=Math.max(1,damage-p.defense);
-    p.hp=Math.max(0,p.hp-damage);
-    p.invulnerable=.45;
-    p.staminaDelay=1;
-    if(blocked) {
-      p.stamina=Math.max(0,p.stamina-10);
+    if(canGuard&&p.blockTimer<=.2) {
+      p.stamina=Math.min(p.maxStamina,p.stamina+12);
+      p.invulnerable=.24;
+      if(source) {
+        source.telegraph=0;
+        source.staggerTimer=Math.max(source.staggerTimer||0,source.isBoss?1.35:.95);
+        source.recoveryTimer=.3;
+        source.attackTimer=Math.max(source.attackTimer||0,.8);
+        source.posture=Math.max(0,(source.posture||0)-18);
+      }
+      this.emit('effect',{type:'parry',x:p.x,z:p.z});
+      this.notify('APARADA PERFEITA','success');
+      return 0;
+    }
+    if(canGuard) {
+      damage*=p.skills.includes('ironwall')?.08:.22;
+      p.stamina=Math.max(0,p.stamina-16);
+      p.staminaDelay=.9;
       this.emit('effect',{type:'block',x:p.x,z:p.z});
-    } else this.emit('effect',{type:'hurt',x:p.x,z:p.z});
-    if(p.hp<=0) this.respawn();
-    this.notify('Você recebeu '+Math.round(damage)+' de dano.','warning');
+      if(p.stamina<=0) {
+        p.blocking=false;p.staggerTimer=.7;
+        this.notify('GUARDA QUEBRADA','warning');
+      }
+    } else {
+      p.staminaDelay=1;
+      p.attackAction=null;p.attackTimer=0;
+      this.emit('effect',{type:'hurt',x:p.x,z:p.z});
+    }
+    damage=Math.max(1,damage-(p.defense||0));
+    p.hp=Math.max(0,p.hp-damage);
+    p.invulnerable=.48;
+    if(p.hp<=0)this.respawn();
+    else this.notify('Você recebeu '+Math.round(damage)+' de dano.','warning');
+    return damage;
   }
   spawnEnemies(count=3) {
     const pool=this.region.enemies;
@@ -267,7 +386,7 @@ export class GameEngine {
         id:'foe-'+this.state.regionId+'-'+this.state.gameTime+'-'+i,name,
         x:Math.cos(angle)*(8+i%2),z:Math.sin(angle)*(5+i%2),hp:data.hp+this.player.level*3,
         maxHp:data.hp+this.player.level*3,damage:data.damage,speed:1.7,kind:data.kind,
-        xp:data.xp,attackTimer:1+Math.random(),telegraph:0,isBoss:false
+        xp:data.xp,attackTimer:1+Math.random(),telegraph:0,attackAngle:0,attackRange:2.5,attackArc:1.55,posture:0,staggerTimer:0,recoveryTimer:0,moving:false,isBoss:false
       });
     }
     this.state.enemies=result;
@@ -300,7 +419,7 @@ export class GameEngine {
   startQuironTrial() {
     if(this.state.regionId!=='heliaca'||this.state.storyFlags.quironTrial||this.state.inDungeon) return false;
     this.state.inDungeon=true;this.state.room='training';this.state.dungeonStage='boss';this.state.enemies=[];
-    this.state.boss={id:'quiron_trial',name:'Quíron — Teste de Disciplina',title:'Um duelo, não uma execução',kind:'quiron',hp:115,maxHp:115,damage:8,x:0,z:-5,isBoss:true,phase:1,phases:1,attackTimer:2,telegraph:0,arena:'Pátio de Treinamento',quote:'Agora... você está começando a entender.'};
+    this.state.boss={id:'quiron_trial',name:'Quíron — Teste de Disciplina',title:'Um duelo, não uma execução',kind:'quiron',hp:115,maxHp:115,damage:8,x:0,z:-5,isBoss:true,phase:1,phases:1,attackTimer:2,telegraph:0,facing:Math.PI,attackAngle:Math.PI,posture:0,staggerTimer:0,recoveryTimer:0,arena:'Pátio de Treinamento',quote:'Agora... você está começando a entender.'};
     this.player.hp=this.player.maxHp;this.player.stamina=this.player.maxStamina;
     this.queueDialog([{speaker:'Quíron',text:'Mostre o que aprendeu. Ataque, bloqueie e esquive. Esta luta termina quando eu reconhecer sua disciplina.'}],'quiron-trial');
     this.emit('world',{type:'training-enter'});return true;
@@ -335,40 +454,54 @@ export class GameEngine {
       id:next.id,name:next.name||base.name,title:next.title||'',kind:next.kind||base.kind,
       hp:next.hp||220,maxHp:next.hp||220,damage:next.id==='theron'?20:14,
       x:0,z:-5,isBoss:true,phase:1,phases:base.phases||2,attackTimer:1.8,
-      telegraph:0,flash:0,arena:next.arena||region.dungeon,quote:base.quote
+      telegraph:0,flash:0,facing:Math.PI,attackAngle:Math.PI,posture:0,staggerTimer:0,recoveryTimer:0,arena:next.arena||region.dungeon,quote:base.quote
     };
     this.state.dungeonStage='boss';
     this.queueDialog([{speaker:'Narrador',text:'O caminho termina em uma câmara antiga. '+this.state.boss.name+' aguarda no centro da arena.'}], 'boss-intro');
   }
   updateBoss(dt) {
-    const boss=this.state.boss;if(!boss||boss.hp<=0) return;
-    const p=this.player,d=distance(p,boss);
+    const boss=this.state.boss;
+    if(!boss||boss.hp<=0)return;
     boss.flash=Math.max(0,(boss.flash||0)-dt);
+    boss.staggerTimer=Math.max(0,(boss.staggerTimer||0)-dt);
+    boss.posture=Math.max(0,(boss.posture||0)-dt*3.5);
+    if(boss.staggerTimer>0)return;
+    const p=this.player,d=distance(p,boss);
+    const dx=p.x-boss.x,dz=p.z-boss.z;
+    const angle=Math.atan2(dx,dz);
+    boss.facing=angle;
     const nextPhase=boss.hp<=boss.maxHp*.28?3:boss.hp<=boss.maxHp*.62?2:1;
-    if(Math.min(nextPhase,boss.phases)>boss.phase && boss.phases>1) {
+    if(Math.min(nextPhase,boss.phases)>boss.phase&&boss.phases>1) {
       boss.phase=Math.min(nextPhase,boss.phases);boss.attackTimer=.7;
+      boss.telegraph=0;
       this.emit('effect',{type:'profane',x:boss.x,z:boss.z});
       this.queueDialog([{speaker:boss.name,text:boss.phase===3?'A Magia Profanada rompe os limites da arena.':'A criatura muda de estratégia. O confronto entra em uma nova fase.'}],'boss-phase');
     }
+    if(boss.telegraph>0) {
+      boss.telegraph=Math.max(0,boss.telegraph-dt);
+      if(boss.telegraph===0) {
+        const radius=({medusa:5.5,beast:3.3,minotaur:4.2,pharaoh:6.2,giant:6.8,druid:5.8,occult:6,vampire:3.8,troll:5.7,theron:6,knight:4.1,quiron:3.7})[boss.kind]||4.1;
+        const currentDistance=distance(p,boss);
+        const currentAngle=Math.atan2(p.x-boss.x,p.z-boss.z);
+        const diff=Math.atan2(Math.sin(currentAngle-boss.attackAngle),Math.cos(currentAngle-boss.attackAngle));
+        const multiplier=boss.phase===3?1.35:boss.phase===2?1.12:1;
+        if(currentDistance<radius&&Math.abs(diff)<1.22)this.damagePlayer(boss.damage*multiplier,boss);
+        boss.recoveryTimer=.52;
+      }
+      return;
+    }
+    if(boss.recoveryTimer>0){boss.recoveryTimer=Math.max(0,boss.recoveryTimer-dt);return;}
     const attackRange=['giant','pharaoh','druid','occult','theron','troll'].includes(boss.kind)?7.4:3.4;
     if(d>attackRange) {
-      const dx=p.x-boss.x,dz=p.z-boss.z,len=Math.max(.001,Math.hypot(dx,dz));
-      boss.x+=dx/len*(boss.id==='icegiant'?1.5:1.1)*dt;
-      boss.z+=dz/len*(boss.id==='icegiant'?1.5:1.1)*dt;
+      const speed=boss.id==='icegiant'?1.5:1.1;
+      const nextX=clamp(boss.x+dx/d*speed*dt,-23,23),nextZ=clamp(boss.z+dz/d*speed*dt,-16,16);
+      if(!this.isBlockedPosition(nextX,nextZ,.9)){boss.x=nextX;boss.z=nextZ;}
+      else {if(!this.isBlockedPosition(nextX,boss.z,.9))boss.x=nextX;if(!this.isBlockedPosition(boss.x,nextZ,.9))boss.z=nextZ;}
     } else {
       boss.attackTimer-=dt;
-      if(boss.attackTimer<=0 && !boss.telegraph) {
-        boss.telegraph=.62;boss.attackTimer=boss.id==='theron'?1.2:1.75;
-        this.emit('effect',{type:'boss-telegraph',x:boss.x,z:boss.z});
-      }
-      if(boss.telegraph>0) {
-        boss.telegraph-=dt;
-        if(boss.telegraph<=0) {
-          const radius=({medusa:5.5,beast:3.3,minotaur:4.2,pharaoh:6.2,giant:6.8,druid:5.8,occult:6,vampire:3.8,troll:5.7,theron:6,knight:4.1,quiron:3.7})[boss.kind]||4.1;
-          const facingAway=boss.kind==='medusa' && Math.abs(Math.atan2(Math.sin(p.facing-Math.atan2(boss.x-p.x,boss.z-p.z)),Math.cos(p.facing-Math.atan2(boss.x-p.x,boss.z-p.z))))>1.8;
-          const multiplier=boss.phase===3?1.35:boss.phase===2?1.12:1;
-          if(d<radius && !facingAway) this.damagePlayer(boss.damage*multiplier,boss);
-        }
+      if(boss.attackTimer<=0) {
+        boss.attackAngle=angle;boss.telegraph=.62;boss.attackTimer=boss.id==='theron'?1.2:1.75;
+        this.emit('effect',{type:'boss-telegraph',x:boss.x,z:boss.z,angle,arc:2.35,radius:attackRange+.7});
       }
     }
   }

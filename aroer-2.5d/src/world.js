@@ -184,6 +184,18 @@ function makeLabel(text,color='#e9ddc2') {
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
   return new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
 }
+function sectorGeometry(angle,arc,radius) {
+  const segments=18,positions=[0,.065,0],indices=[];
+  for(let i=0;i<=segments;i++) {
+    const a=angle-arc/2+arc*(i/segments);
+    positions.push(Math.sin(a)*radius,.065,Math.cos(a)*radius);
+  }
+  for(let i=0;i<segments;i++)indices.push(0,i+1,i+2);
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  return geometry;
+}
 export class WorldRenderer {
   constructor(container) {
     this.container=container;
@@ -361,7 +373,7 @@ export class WorldRenderer {
       if(this.playerTexture)this.playerTexture.dispose();
       this.playerTexture=next;this.hero.material.map=next;this.hero.material.needsUpdate=true;this.heroAppearance=appearance;
     }
-    const frame=Math.floor(this.time*7)%4;
+    const frame=p.attackAction?2:p.moving?Math.floor(this.time*10)%4:0;
     const angle=((p.facing||0)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
     const row=angle<Math.PI/4||angle>=Math.PI*7/4?0:angle<Math.PI*3/4?1:angle<Math.PI*5/4?2:3;
     this.playerTexture.offset.set(frame*.25,.75-row*.25);
@@ -369,6 +381,8 @@ export class WorldRenderer {
     const corrupt=state.corruption||0;
     this.hero.material.color.set(corrupt>65?0xd0a2cd:0xffffff);
     if(state.vampirePath==='accept')this.hero.material.color.set(0xc8a7ce);
+    if(p.blocking)this.hero.material.color.lerp(new THREE.Color(0xc3d8e4),.28);
+    this.hero.material.opacity=p.invulnerable>0&&Math.floor(this.time*22)%2===0?.42:1;
     const alive=new Set();
     const actors=[...(state.enemies||[]),...(state.boss?[state.boss]:[])];
     for(const actor of actors) {
@@ -381,7 +395,7 @@ export class WorldRenderer {
         this.actorGroup.add(sprite);entry={sprite,baseX:actor.x,baseZ:actor.z,texture,kind:'enemy'};this.actorSprites.set(actor.id,entry);
       }
       entry.sprite.position.set(actor.x,actor.isBoss?.02:0,actor.z);
-      const frame=Math.floor(this.time*5)%4;entry.texture.offset.set(frame*.25,.75);
+      const frame=actor.staggerTimer>0?0:actor.telegraph>0?1:actor.moving?Math.floor(this.time*8)%4:0;entry.texture.offset.set(frame*.25,.75);
       if(actor.flash>0)entry.sprite.material.color.set(0xffb0a8);else entry.sprite.material.color.set(0xffffff);
     }
     for(const [id,entry] of this.actorSprites.entries()) {
@@ -430,19 +444,25 @@ export class WorldRenderer {
     }
   }
   addEffect(effect) {
-    const profane=effect.type==='profane'||effect.type==='boss-telegraph';
+    const sectorTypes=['enemy-telegraph','boss-telegraph','light-swing','heavy-swing'];
+    if(sectorTypes.includes(effect.type)) {
+      const swing=effect.type==='light-swing'||effect.type==='heavy-swing';
+      const color=swing?(effect.type==='heavy-swing'?0xf0bd65:0xd9e0d2):(effect.type==='boss-telegraph'?0xc83d55:0xe45b4d);
+      const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:swing?.46:.38,side:THREE.DoubleSide,depthWrite:false});
+      const mesh=new THREE.Mesh(sectorGeometry(effect.angle||0,effect.arc||1.7,effect.radius||3.5),material);
+      mesh.position.set(effect.x,.04,effect.z);
+      mesh.userData.life=swing?.2:.56;mesh.userData.vy=0;
+      this.effectGroup.add(mesh);this.effects.push(mesh);
+      return;
+    }
+    const profane=effect.type==='profane';
     const count=profane?18:9;
     for(let i=0;i<count;i++) {
-      const color=profane?(i%2?0xb22d68:0x713ca8):(effect.type==='hurt'?0xd85052:0xe2c48d);
+      const color=profane?(i%2?0xb22d68:0x713ca8):(effect.type==='hurt'?0xd85052:effect.type==='parry'?0xffd98a:0xe2c48d);
       const mesh=new THREE.Mesh(new THREE.SphereGeometry(profane?.12:.08,6,6),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9}));
       mesh.position.set(effect.x+(Math.random()-.5)*1.2,.4+Math.random()*1.7,effect.z+(Math.random()-.5)*1.2);
       mesh.userData.vy=.8+Math.random()*2;mesh.userData.life=.5+Math.random()*.55;
       this.effectGroup.add(mesh);this.effects.push(mesh);
-    }
-    if(effect.type==='boss-telegraph') {
-      const ring=new THREE.Mesh(new THREE.RingGeometry(1.1,1.25,40),new THREE.MeshBasicMaterial({color:0xe14b69,transparent:true,opacity:.75,side:THREE.DoubleSide}));
-      ring.rotation.x=-Math.PI/2;ring.position.set(effect.x,.09,effect.z);ring.userData.life=.7;ring.userData.vy=0;
-      this.effectGroup.add(ring);this.effects.push(ring);
     }
   }
   update(state,dt) {
@@ -452,9 +472,9 @@ export class WorldRenderer {
     if(this.stateKey!==key)this.build(region,state.inDungeon,state.boss?.id||state.dungeonBossId||null,state.settlementName||region.settlements[0]);
     this.updateActors(state,dt);this.updateLighting(state,dt);this.updateMarkers(state);
     const p=state.player;
-    const cameraTarget=new THREE.Vector3(p.x+6,0,p.z+7);
+    const cameraTarget=new THREE.Vector3(p.x,0,p.z);
     const desired=new THREE.Vector3(p.x+17,24,p.z+20);
-    this.camera.position.lerp(desired,Math.min(1,dt*2.2));this.camera.lookAt(cameraTarget);
+    this.camera.position.lerp(desired,Math.min(1,dt*3.2));this.camera.lookAt(cameraTarget);
     for(let i=this.effects.length-1;i>=0;i--) {
       const e=this.effects[i];e.userData.life-=dt;e.position.y+=e.userData.vy*dt;e.material.opacity=Math.max(0,e.userData.life);
       if(e.userData.life<=0){this.effectGroup.remove(e);e.geometry.dispose();e.material.dispose();this.effects.splice(i,1);}

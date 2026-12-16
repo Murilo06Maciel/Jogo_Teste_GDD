@@ -38,7 +38,8 @@ A Helíaca possui três dungeons separadas: Templo Esquecido (Medusa), Ruínas S
 
 ## Sistemas implementados
 
-- Movimento em oito direções, ataque leve, ataque forte, bloqueio, esquiva, poções e habilidade sombria.
+- Movimento em oito direções com combate direcional: golpes leves e pesados têm preparação, janela de impacto e recuperação; o ataque só acerta alvos no arco à frente do príncipe.
+- Defesa frontal com janela curta de aparagem perfeita, guarda que consome estamina, esquiva com deslocamento e invulnerabilidade temporária; ataques inimigos e chefes são telegrafados no chão.
 - IA de aproximação e ataques telegrafados de inimigos e chefes, com fases para confrontos principais.
 - Progressão por experiência, níveis, pontos de habilidade e quatro árvores: Espadachim, Guerreiro, Ágil e Poder Sombrio.
 - Inventário, armas, armaduras, consumíveis, itens de missão, troféus, moedas, compra e equipamento.
@@ -56,7 +57,7 @@ A Helíaca possui três dungeons separadas: Templo Esquecido (Medusa), Ruínas S
 | Interagir / coletar / falar | E ou Enter |
 | Ataque leve | Clique esquerdo ou L |
 | Ataque forte | Shift |
-| Bloqueio | K ou botão direito |
+| Bloqueio / aparagem | Segurar botão direito ou K; aparagem precisa ser feita no início do golpe inimigo |
 | Esquiva | Espaço |
 | Poção | Q |
 | Poder Profanado | F |
