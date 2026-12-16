@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameEngine, createInitialState } from '../src/core.js';
@@ -204,4 +205,18 @@ test('colisões impedem atravessar obstáculos e preservam movimento por eixo li
   engine.tick(.05,{movement:{x:1,z:-1}});
   assert.ok(engine.player.x>8.4,'deve deslizar pelo eixo livre');
   assert.equal(engine.player.z,-6.7,'não deve atravessar a parede');
+});
+
+
+test('todos os seletores usados pela interface existem no HTML',()=>{
+  const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const ui=fs.readFileSync(new URL('../src/ui.js',import.meta.url),'utf8');
+  const main=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const ids=new Set([...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]));
+  const missing=new Set();
+  for(const source of [ui,main]) {
+    for(const match of source.matchAll(/\$\(['"]#([A-Za-z0-9_-]+)['"]\)/g)) if(!ids.has(match[1]))missing.add(match[1]);
+    for(const match of source.matchAll(/getElementById\(['"]([^'"]+)['"]\)/g)) if(!ids.has(match[1]))missing.add(match[1]);
+  }
+  assert.deepEqual([...missing],[]);
 });
