@@ -20,18 +20,18 @@ jobs:
           test "$(find . -mindepth 1 -maxdepth 1 -type d | wc -l)" -eq 0
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          import vm from 'node:vm';
           const html = fs.readFileSync('index.html', 'utf8');
-          const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+          const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
           if (!match) throw new Error('Módulo principal não encontrado');
-          if (/from ['"]\.\/(src|styles)/.test(html)) throw new Error('Ainda existem referências locais externas');
-          new vm.SourceTextModule(match[1]);
+          if (/from ['"]\\.\\/(src|styles)/.test(html)) throw new Error('Ainda existem referências locais externas');
           const required = ['class GameEngine','class WorldRenderer','class GameUI','const REGIONS','const SIDE_QUESTS','const BOSS_LIBRARY','const ITEM_LIBRARY','const SKILL_TREES'];
           for (const token of required) if (!match[1].includes(token)) throw new Error('Conteúdo ausente: '+token);
           const regionIds = ['aroer','heliaca','egypt','nordic','darach','creatures','troll','vampiric','return'];
           for (const id of regionIds) if (!match[1].includes("id:'"+id+"'")) throw new Error('Região ausente: '+id);
+          fs.writeFileSync('/tmp/aroer-module.mjs',match[1]);
           console.log('Estrutura, módulo, classes, dados e nove regiões: OK');
           NODE
+          node --check /tmp/aroer-module.mjs
       - name: Validar sintaxe do módulo
         run: |
           node --experimental-vm-modules --input-type=module <<'NODE'
