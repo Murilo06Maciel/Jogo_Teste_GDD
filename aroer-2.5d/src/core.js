@@ -5,6 +5,31 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const freshRep = () => ({aroer:0,heliaca:0,egypt:0,nordic:0,darach:0,creatures:0,troll:0,vampiric:0,return:0,rationalists:0,traditionalists:0,orcs:0,elves:0,dwarves:0,goblins:0,fae:0,merfolk:0,gnomes:0,scholars:0,elders:0,druids:0,rockclan:0,bridgeclan:0});
 
+const REGION_COLLIDERS = {
+  aroer:[[-16,-13,2.1],[16,-13,2.1],[-8,-6,2.1],[-8,10,1.8]],
+  heliaca:[[-17,-12,1.35],[-9,-12,1.35],[7,-12,1.35],[15,-12,1.35],[-8,-5,1.5],[8,-5,1.5]],
+  egypt:[[-7,-5,2.1],[13,-12,3.2],[20,8,2.7],[-18,8,2]],
+  nordic:[[-19,-12,2],[-7,-12,2],[19,-12,2],[-7,-5,1.9],[7,-5,1.9]],
+  darach:[[-13,4,1.7],[-7,4,1.7],[7,4,1.7],[13,4,1.7],[-8,-10,1.6],[8,-10,1.6]],
+  creatures:[[-10,-6,2],[10,-6,2],[-12,4,1.4],[12,4,1.4],[0,8,1.6]],
+  troll:[[-12,4,2.8],[12,4,2.8],[-12,-12,2.4],[12,-12,2.4]],
+  vampiric:[[-12,5,1.8],[0,5,1.8],[12,5,1.8],[-14,-12,2.1],[14,-12,2.1]],
+  return:[[-12,5,1.8],[0,5,1.8],[12,5,1.8],[-14,-12,2.1],[14,-12,2.1]]
+};
+const DUNGEON_COLLIDERS = {
+  medusa:[[-10,-10,1.5],[10,-10,1.5],[-10,1,1.5],[10,1,1.5]],
+  cerberus:[[-18,-12,2.2],[18,-12,2.2],[-18,0,2.2],[18,0,2.2],[-18,12,2.2],[18,12,2.2]],
+  minotaur:[[-10,-12,1.2],[-10,-4,1.2],[-10,4,1.2],[10,-8,1.2],[10,0,1.2],[10,8,1.2]],
+  pharaoh:[[-13,-12,2],[13,-12,2],[-13,8,2],[13,8,2]],
+  icegiant:[[-17,-12,2.2],[17,-12,2.2],[-17,12,2.2],[17,12,2.2]],
+  darach:[[-12,-10,1.9],[12,-10,1.9],[-12,10,1.9],[12,10,1.9]],
+  broker:[[-14,-10,1.7],[14,-10,1.7],[-14,10,1.7],[14,10,1.7]],
+  trollking:[[-17,-12,2.5],[17,-12,2.5],[-17,12,2.5],[17,12,2.5]],
+  vampire:[[-14,-12,2],[14,-12,2],[-14,12,2],[14,12,2]],
+  theron:[[-14,-12,2],[14,-12,2],[-14,12,2],[14,12,2]]
+};
+
+
 export function createInitialState(name='Viajante') {
   return {
     version:2, player:{
@@ -92,6 +117,16 @@ export class GameEngine {
     this.state.dialogHistory.push({tag,at:this.state.gameTime,lines:lines.map(line=>line.text)});
     this.state.dialogHistory=this.state.dialogHistory.slice(-80);
   }
+  isBlockedPosition(x,z,radius=.65) {
+    const region=this.state.regionId;
+    const obstacles=this.state.inDungeon
+      ? (DUNGEON_COLLIDERS[this.state.boss?.id||this.state.dungeonBossId]||[])
+      : (REGION_COLLIDERS[region]||[]);
+    for(const [cx,cz,obstacleRadius] of obstacles) {
+      if(Math.hypot(x-cx,z-cz)<radius+obstacleRadius)return true;
+    }
+    return false;
+  }
   tick(dt, input={}) {
     if (this.state.paused || this.state.ending) return;
     dt=Math.min(Math.max(dt,0),.05);
@@ -107,8 +142,14 @@ export class GameEngine {
     const length=Math.hypot(movement.x||0,movement.z||0);
     const nx=length>0?movement.x/length:0,nz=length>0?movement.z/length:0;
     if(length>0 && p.dodgeTimer<=0) {
-      p.x=clamp(p.x+nx*p.speed*dt,-24,24);
-      p.z=clamp(p.z+nz*p.speed*dt,-17,17);
+      const nextX=clamp(p.x+nx*p.speed*dt,-24,24);
+      const nextZ=clamp(p.z+nz*p.speed*dt,-17,17);
+      if(!this.isBlockedPosition(nextX,nextZ,p.r||.65)) {
+        p.x=nextX;p.z=nextZ;
+      } else {
+        if(!this.isBlockedPosition(nextX,p.z,p.r||.65))p.x=nextX;
+        if(!this.isBlockedPosition(p.x,nextZ,p.r||.65))p.z=nextZ;
+      }
       p.facing=Math.atan2(nx,nz);
     }
     p.blocking=!!input.block;
@@ -165,8 +206,11 @@ export class GameEngine {
   dodge(dx=0,dz=0) {
     const p=this.player;if(p.stamina<20||p.dodgeTimer>0) return false;
     p.stamina-=20;p.staminaDelay=.7;p.dodgeTimer=.32;p.invulnerable=.43;
-    if(Math.hypot(dx,dz)>0) {p.x=clamp(p.x+dx*2.8,-24,24);p.z=clamp(p.z+dz*2.8,-17,17);}
-    else {p.x=clamp(p.x+Math.sin(p.facing)*2.8,-24,24);p.z=clamp(p.z+Math.cos(p.facing)*2.8,-17,17);}
+    const vx=Math.hypot(dx,dz)>0?dx:Math.sin(p.facing);
+    const vz=Math.hypot(dx,dz)>0?dz:Math.cos(p.facing);
+    const nextX=clamp(p.x+vx*2.8,-24,24),nextZ=clamp(p.z+vz*2.8,-17,17);
+    if(!this.isBlockedPosition(nextX,nextZ,p.r||.65)) {p.x=nextX;p.z=nextZ;}
+    else {if(!this.isBlockedPosition(nextX,p.z,p.r||.65))p.x=nextX;if(!this.isBlockedPosition(p.x,nextZ,p.r||.65))p.z=nextZ;}
     if(p.skills.includes('roll')) p.invulnerable+=.12;
     if(p.skills.includes('flow')) p.stamina=Math.min(p.maxStamina,p.stamina+7);
     this.emit('effect',{type:'dodge',x:p.x,z:p.z});
