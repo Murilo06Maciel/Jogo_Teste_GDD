@@ -156,6 +156,7 @@ function frame(now) {
   if(shell.classList.contains('hidden'))return;
   if(world.renderer.domElement.clientWidth!==shell.clientWidth||world.renderer.domElement.clientHeight!==shell.clientHeight)world.resize();
   const state=engine.state;
+  if(ui.dialog&&(pressed.has('e')||pressed.has('enter')||pressed.has('space')))ui.nextDialog();
   const blocked=ui.activePanel||ui.dialog||state.paused;
   if(!blocked) {
     const input=currentInput();
