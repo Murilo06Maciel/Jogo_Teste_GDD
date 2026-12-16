@@ -217,6 +217,7 @@ export class WorldRenderer {
     this.clearGroup(this.worldGroup);this.clearGroup(this.actorGroup);
     this.actorSprites.clear();this.labelSprites=[];
     makeGround(region,this.worldGroup,dungeon);
+    if(dungeon && region.id==='heliaca') this.decorateHeliacaDungeon(bossId);
     // A stone gate anchors the north side of each hub.
     if(!dungeon) {
       box(7,4,.8,region.palette.stone,this.worldGroup,-4,0,-18);
@@ -252,7 +253,22 @@ export class WorldRenderer {
     this.actorGroup.add(sprite);this.hero=sprite;this.playerTexture=texture;
     const label=makeLabel('PRÍNCIPE','#f0dbac');label.scale.set(4.2,.8,1);label.position.set(0,3.25,8);this.actorGroup.add(label);this.heroLabel=label;
   }
-  addStaticActors(region) {
+  decorateHeliacaDungeon(bossId) {
+    if(bossId==='medusa') {
+      for(let i=0;i<6;i++){const a=i*Math.PI/3;column(this.worldGroup,Math.cos(a)*10,Math.sin(a)*9,4,0xb4a88e);rock(this.worldGroup,Math.cos(a)*7,Math.sin(a)*7,.9,0x9a9b8d);}
+      const altar=new THREE.Mesh(new THREE.CylinderGeometry(2,2.5,.7,12),makeMaterial(0x77736b));altar.position.set(0,.35,-5);altar.castShadow=true;this.worldGroup.add(altar);
+    } else if(bossId==='cerberus') {
+      for(let i=0;i<10;i++){const x=-20+i*4.3;box(.8,3+(i%3),.9,0x514a48,this.worldGroup,x,0,-15);box(.8,3+(i%2),.9,0x514a48,this.worldGroup,x,0,15);}
+      const chains=new THREE.Mesh(new THREE.TorusGeometry(4,.08,6,36),makeMaterial(0x8c7e65));chains.rotation.x=Math.PI/2;chains.position.set(0,.2,-5);this.worldGroup.add(chains);
+    } else if(bossId==='minotaur') {
+      for(let i=0;i<4;i++){const z=-12+i*7;box(.8,2.8,12,0x7a7566,this.worldGroup,-10,0,z);box(.8,2.8,12,0x7a7566,this.worldGroup,10,0,z);}
+      box(8,2.8,.8,0x7a7566,this.worldGroup,-10,0,-10);box(8,2.8,.8,0x7a7566,this.worldGroup,10,0,4);
+    }
+  }
+  addStaticActors(region,dungeon=false) {
+    if(dungeon) {
+      const label=makeLabel('SAÍDA DA DUNGEON','#f0d7aa');label.scale.set(5,.9,1);label.position.set(0,3,16);this.actorGroup.add(label);this.labelSprites.push(label);return;
+    }
     const regionNpcs=NPCS.filter(n=>n.region===region.id);
     const extra=[
       {id:'merchant',name:'Comerciante',role:'merchant',x:-11,z:4,kind:'npc'},
@@ -269,7 +285,6 @@ export class WorldRenderer {
       this.actorSprites.set(sprite.userData.actorId,{sprite,baseX:x,baseZ:z,texture,kind:'npc'});
       const label=makeLabel(npc.name||npc.role);label.scale.set(4.2,.8,1);label.position.set(x,2.85,z);this.actorGroup.add(label);this.labelSprites.push(label);
     }
-    // A portal with a readable marker and a raised 3D frame.
     const frameColor=region.palette.accent;
     box(3.7,.28,.4,frameColor,this.worldGroup,-0.1,0,-15);
     box(.28,3.6,.4,frameColor,this.worldGroup,-1.8,.28,-15);
