@@ -1,0 +1,36 @@
+name: AROER 2.5D — testes
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'aroer-2.5d/**'
+      - '.github/workflows/aroer-25d-tests.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'aroer-2.5d/**'
+      - '.github/workflows/aroer-25d-tests.yml'
+
+jobs:
+  game-core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: aroer-2.5d
+    steps:
+      - name: Baixar projeto
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validar sintaxe dos módulos
+        run: |
+          node --check src/content.js
+          node --check src/core.js
+          node --check src/world.js
+          node --check src/ui.js
+          node --check src/main.js
+      - name: Executar testes do núcleo
+        run: npm test
