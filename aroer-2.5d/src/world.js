@@ -247,7 +247,7 @@ export class WorldRenderer {
       light.position.set(x,2.2,z);this.worldGroup.add(light);this.torchLights.push({light,flame,phase:i});
     }
     this.spawnHero();this.addStaticActors(region,dungeon);
-    if(!dungeon)this.decorateSettlement(region,this.currentSettlementIndex||0);
+    if(!dungeon)this.decorateSettlement(region,Math.max(0,region.settlements.indexOf(settlementName)));
     if(!dungeon&&settlementName){const sign=makeLabel(settlementName,'#f0dcb9');sign.scale.set(8,.95,1);sign.position.set(0,4.6,14);this.actorGroup.add(sign);this.labelSprites.push(sign);}
     if(dungeon) {
       const sigil=new THREE.Mesh(new THREE.RingGeometry(2.2,2.7,48),new THREE.MeshBasicMaterial({color:region.palette.magic,transparent:true,opacity:.5,side:THREE.DoubleSide}));
@@ -273,7 +273,7 @@ export class WorldRenderer {
       if(index===2){for(let y=0;y<4;y++)box(16-y*2,.35,1.1,0xd0c6ab,g,0,y*.45,-6+y*1.1);}
     } else if(region.id==='egypt') {
       if(index===0){for(const x of [-11,11])cylinder(.55,.7,5,0xc4a36f,g,x,0,-5,6);}
-      if(index===1){box(16,.3,2,0x9c865f,g,-10,0,8);for(let x=-16;x<=-4;x+=4)box(.4,1.3,.4,0x876b4d,g,x,0,8);}
+      if(index===1){box(16,.3,2,0x9c865f,g,-10,0,8);for(let x=-16;x<=-4;x+=4)box(.4,1.3,.4,0x876b4d,g,x,0,8);box(5,.45,1.5,0x6b4934,g,-8,.4,5);box(.5,1.1,.5,0x947451,g,-8,.45,5);}
       if(index===2){pyramid(g,14,10,4,0xc3a06d);pyramid(g,20,-8,3,0xd0b582);}
     } else if(region.id==='nordic') {
       if(index===0){for(const x of [-10,10])house(g,x,4,0x87919a,0x4f5964,1.1);}
