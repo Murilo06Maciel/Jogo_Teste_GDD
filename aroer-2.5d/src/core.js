@@ -293,6 +293,12 @@ export class GameEngine {
     const boss=this.state.boss;if(!boss||boss.hp<=0) return;
     const p=this.player,d=distance(p,boss);
     boss.flash=Math.max(0,(boss.flash||0)-dt);
+    const nextPhase=boss.hp<=boss.maxHp*.28?3:boss.hp<=boss.maxHp*.62?2:1;
+    if(nextPhase>boss.phase && boss.phases>1) {
+      boss.phase=Math.min(nextPhase,boss.phases);boss.attackTimer=.7;
+      this.emit('effect',{type:'profane',x:boss.x,z:boss.z});
+      this.queueDialog([{speaker:boss.name,text:boss.phase===3?'A Magia Profanada rompe os limites da arena.':'A criatura muda de estratégia. O confronto entra em uma nova fase.'}],'boss-phase');
+    }
     if(d>3.4) {
       const dx=p.x-boss.x,dz=p.z-boss.z,len=Math.max(.001,Math.hypot(dx,dz));
       boss.x+=dx/len*(boss.id==='icegiant'?1.5:1.1)*dt;
@@ -305,9 +311,11 @@ export class GameEngine {
       }
       if(boss.telegraph>0) {
         boss.telegraph-=dt;
-        if(boss.telegraph<=0 && d<4.4) {
-          const multiplier=boss.phase===3?1.35:1;
-          this.damagePlayer(boss.damage*multiplier,boss);
+        if(boss.telegraph<=0) {
+          const radius=({medusa:5.5,beast:3.3,minotaur:4.2,pharaoh:6.2,giant:6.8,druid:5.8,occult:6,vampire:3.8,troll:5.7,theron:6,knight:4.1,quiron:3.7})[boss.kind]||4.1;
+          const facingAway=boss.kind==='medusa' && Math.abs(Math.atan2(Math.sin(p.facing-Math.atan2(boss.x-p.x,boss.z-p.z)),Math.cos(p.facing-Math.atan2(boss.x-p.x,boss.z-p.z))))>1.8;
+          const multiplier=boss.phase===3?1.35:boss.phase===2?1.12:1;
+          if(d<radius && !facingAway) this.damagePlayer(boss.damage*multiplier,boss);
         }
       }
     }
@@ -432,6 +440,7 @@ export class GameEngine {
       if(this.state.pendingDecision) return this.notify('Registre sua decisão antes de partir.','warning');
       return this.startDungeon();
     }
+    if(target==='exit') {this.state.inDungeon=false;this.state.room='hub';this.state.boss=null;this.state.enemies=[];this.state.dungeonStage='closed';this.notify('Você retornou ao assentamento.','info');return;}
     if(target==='merchant') {this.emit('merchant',{items:ITEM_LIBRARY.filter(i=>['potion','royal_sword','heavy_blade','light_armor','guardian_armor','night_cloak'].includes(i.id))});return;}
     if(target==='training') {this.emit('skills',{trees:SKILL_TREES});return;}
     if(target==='questboard') {this.emit('questboard',{});return;}
