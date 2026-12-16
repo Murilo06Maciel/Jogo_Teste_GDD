@@ -70,6 +70,7 @@ export class GameUI {
   handleAction(action,id,choice) {
     const e=this.engine;
     if(action==='panel')this.openPanel(id);
+    if(action==='travel-settlement') {this.engine.travelSettlement(id);this.renderPanel();this.render(this.engine.state);}
     if(action==='close')this.closePanel();
     if(action==='quest-accept'){e.acceptQuest(id);this.renderPanel();}
     if(action==='quest-complete'){e.resolveQuest(id,choice);this.renderPanel();}
@@ -172,7 +173,7 @@ export class GameUI {
         const unlocked=index<=s.regionIndex,done=!!s.regionStatus[region.id],active=region.id===s.regionId;
         html+='<article class="region-card '+(active?'active':'')+' '+(!unlocked?'locked':'')+'"><div><small>'+escapeHtml(region.chapter)+'</small><h3>'+escapeHtml(region.name)+'</h3><p>'+escapeHtml(region.climate)+'</p><p class="muted">'+escapeHtml(region.settlements.join(' · '))+'</p></div><span class="status">'+(active?'Você está aqui':done?'Concluída':unlocked?'Visitável':'Bloqueada')+'</span></article>';
       });
-      html+='</div><p class="muted">Assentamentos nomeados na Bíblia: 28, distribuídos pelas oito regiões e o retorno a Aroer.</p>';
+      html+='</div><h3>Assentamentos desta região</h3><div class="settlement-list">'+r.settlements.map((name,index)=>'<button class="settlement-button '+(s.settlementName===name?'current':'')+'" data-action="travel-settlement" data-id="'+escapeHtml(name)+'" '+(s.inDungeon||s.pendingDecision?'disabled':'')+'><span>'+(index+1)+'. '+escapeHtml(name)+'</span><small>'+(s.settlementName===name?'Você está aqui':'Viajar para cá')+'</small></button>').join('')+'</div><p class="muted">Assentamentos principais desta região. A jornada entre regiões continua vinculada à história.</p>';
     }
     if(this.activePanel==='quests') {
       html='<p class="panel-lead">Missões da região atual. Evidências aparecem como pontos dourados no cenário; aproxime-se e pressione E.</p>';
@@ -236,7 +237,7 @@ export class GameUI {
     const p=state.player,region=this.engine.region;
     $('#hero-name').textContent=p.name;
     $('#region-name').textContent=region.name;
-    $('#chapter-name').textContent=region.chapter;
+    $('#chapter-name').textContent=region.chapter+' · '+(state.settlementName||region.settlements[0]);
     $('#hp-bar').style.width=pct(p.hp,p.maxHp)+'%';$('#hp-value').textContent=Math.ceil(p.hp)+' / '+p.maxHp;
     $('#stamina-bar').style.width=pct(p.stamina,p.maxStamina)+'%';$('#stamina-value').textContent=Math.floor(p.stamina);
     $('#xp-bar').style.width=pct(p.xp,p.nextXp)+'%';$('#xp-value').textContent='Nível '+p.level;
