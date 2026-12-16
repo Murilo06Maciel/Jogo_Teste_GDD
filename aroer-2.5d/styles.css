@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@400;500;600;700&display=swap');
 :root{--bg:#111216;--panel:rgba(19,19,23,.94);--panel-soft:rgba(27,27,31,.88);--line:rgba(191,161,108,.28);--gold:#c8a56b;--gold2:#ead5a8;--text:#eee7d9;--muted:#aaa396;--red:#a93f49;--green:#7eaa88;--purple:#963c89;--shadow:0 18px 60px rgba(0,0,0,.5)}
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}button,input{font:inherit}button{cursor:pointer;color:inherit}button:disabled{opacity:.42;cursor:not-allowed}.hidden{display:none!important}
 #game-shell{position:fixed;inset:0;overflow:hidden}#world-root{position:absolute;inset:0;background:#303b3a}#world-root canvas{width:100%;height:100%;display:block}.vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 36%,rgba(5,5,8,.18) 76%,rgba(5,5,8,.55) 100%);z-index:1}
@@ -23,7 +23,6 @@
 
 
 /* AROER — direção visual de ação: HUD discreta, molduras de ferro e dourado antigo. */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap');
 :root{
   --bg:#050507;--panel:rgba(13,11,10,.96);--panel-soft:rgba(23,18,16,.9);
   --line:rgba(163,126,68,.55);--gold:#c8a15a;--gold2:#f0dfb7;

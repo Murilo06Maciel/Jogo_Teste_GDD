@@ -225,7 +225,7 @@ export class GameEngine {
     if(p.skills.includes('edge')&&action.type==='heavy')damage*=1.2;
     target.hp=Math.max(0,target.hp-damage);
     target.flash=.18;
-    target.staggerTimer=Math.max(target.staggerTimer||0,target.isBoss?.18:.34);
+    target.staggerTimer=Math.max(target.staggerTimer||0,target.isBoss ? .18 : .34);
     target.posture=(target.posture||0)+(action.type==='heavy'?36:16);
     if(target.posture>=100) {
       target.posture=0;target.staggerTimer=target.isBoss?1.35:1.05;
@@ -334,7 +334,7 @@ export class GameEngine {
     if(p.invulnerable>0)return 0;
     const sourceX=Number.isFinite(source?.x)?source.x:p.x;
     const sourceZ=Number.isFinite(source?.z)?source.z:p.z;
-    const incoming=Number.isFinite(source?.attackAngle)?source.attackAngle:Math.atan2(sourceX-p.x,sourceZ-p.z);
+    const incoming=Math.atan2(sourceX-p.x,sourceZ-p.z);
     const facingDiff=Math.atan2(Math.sin(incoming-(p.facing||0)),Math.cos(incoming-(p.facing||0)));
     const facingSource=Math.abs(facingDiff)<=1.28;
     const canGuard=p.blocking&&p.stamina>0&&facingSource;
@@ -354,7 +354,7 @@ export class GameEngine {
       return 0;
     }
     if(canGuard) {
-      damage*=p.skills.includes('ironwall')?.08:.22;
+      damage*=p.skills.includes('ironwall') ? .08 : .22;
       p.stamina=Math.max(0,p.stamina-16);
       p.staminaDelay=.9;
       this.emit('effect',{type:'block',x:p.x,z:p.z});

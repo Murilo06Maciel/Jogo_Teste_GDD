@@ -250,8 +250,8 @@ export class GameUI {
     const day=state.dayTime;
     $('#time-value').textContent=day<.28?'Madrugada':day<.53?'Dia':day<.72?'Entardecer':'Noite';
     const quest=SIDE_QUESTS.find(q=>state.questProgress[q.id]?.active||state.questProgress[q.id]?.ready);
-    $('#objective-title').textContent=boss?'Confronto: '+boss.name:quest?quest.title:(state.inDungeon?'Dungeon: '+region.dungeon:'Objetivo principal');
-    $('#objective-text').textContent=boss?(boss.telegraph>0?'O golpe está sendo preparado. Apare a investida com RMB/K ou saia do arco com Espaço.':'Mantenha a guarda voltada ao inimigo e ataque durante a recuperação.'):quest?(state.questProgress[quest.id].ready?'Volte para decidir como resolver a missão.':'Evidências: '+state.questProgress[quest.id].count+'/'+state.questProgress[quest.id].goalCount):state.pendingDecision?'Converse com o conselho e defina o futuro da região.':state.inDungeon?'Derrote os inimigos e alcance a câmara do guardião.':'Explore o assentamento, aceite missões e procure a entrada da dungeon.';
+    $('#objective-title').textContent=state.boss?'Confronto: '+state.boss.name:quest?quest.title:(state.inDungeon?'Dungeon: '+region.dungeon:'Objetivo principal');
+    $('#objective-text').textContent=state.boss?(state.boss.telegraph>0?'O golpe está sendo preparado. Apare a investida com RMB/K ou saia do arco com Espaço.':'Mantenha a guarda voltada ao inimigo e ataque durante a recuperação.'):quest?(state.questProgress[quest.id].ready?'Volte para decidir como resolver a missão.':'Evidências: '+state.questProgress[quest.id].count+'/'+state.questProgress[quest.id].goalCount):state.pendingDecision?'Converse com o conselho e defina o futuro da região.':state.inDungeon?'Derrote os inimigos e alcance a câmara do guardião.':'Explore o assentamento, aceite missões e procure a entrada da dungeon.';
     const boss=state.boss;
     $('#boss-hud').classList.toggle('hidden',!boss);
     if(boss) {
