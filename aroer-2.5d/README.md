@@ -76,7 +76,17 @@ Instale Node.js 20+ e execute:
 npm test
 ~~~
 
-A suíte valida regras do núcleo, progressão de região, missões, equipamentos, habilidades, dungeons, bosses, reputação, corrupção, finais e persistência. O GitHub Actions executa a suíte em pushes e pull requests.
+A suíte valida regras do núcleo, progressão de região, missões, equipamentos, habilidades, dungeons, bosses, reputação, corrupção, finais, persistência, colisões e consistência dos seletores da interface.
+
+O smoke test de navegador pode ser executado com:
+
+~~~bash
+npm install --no-save playwright
+npx playwright install chromium
+npm run test:browser
+~~~
+
+Esse teste inicia um servidor local, abre a página em Chromium, verifica a criação do canvas WebGL, avança a introdução, abre o mapa e grava um save. O GitHub Actions executa testes de núcleo, sintaxe e smoke test em pushes e pull requests.
 
 ## Limites conhecidos desta edição
 
