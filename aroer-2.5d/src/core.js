@@ -17,7 +17,7 @@ export function createInitialState(name='Viajante') {
     enemies:[],boss:null,bossIndex:0,bossesDefeated:[],dungeonStage:'closed',pendingDecision:false,
     sideQuests:{},completedQuests:[],activeQuest:null,questProgress:{},
     reputation:freshRep(),alliances:[],regionStatus:{},corruption:0,vampirePath:'none',
-    trophies:[],clues:[],storyFlags:{introSeen:false,arturTruth:false,quironTrained:false,quironTrial:false,heliacaCitizens:false,theronRevealed:false},
+    trophies:[],clues:[],storyFlags:{introSeen:false,arturTruth:false,quironIntroSeen:false,quironTrained:false,quironTrial:false,heliacaCitizens:false,theronRevealed:false},
     ending:null,paused:false,muted:false,showGrid:false,lastSaved:null,notifications:[],
     audioEnabled:true,dialogHistory:[]
   };
@@ -132,7 +132,8 @@ export class GameEngine {
       this.state.boss.phase=1;
       this.state.boss.telegraph=0;
     }
-    this.state.enemies=[];
+    if(this.state.inDungeon && this.state.dungeonStage==='gauntlet') this.spawnEnemies(this.state.regionId==='heliaca'?3:4);
+    else this.state.enemies=[];
     this.notify('Você recobrou o fôlego no último abrigo. O confronto recomeça.','warning');
   }
   attack(heavy=false) {
@@ -392,6 +393,7 @@ export class GameEngine {
     for(const ally of effects.alliance||[]) if(!this.state.alliances.includes(ally)) this.state.alliances.push(ally);
     if(effects.gold) this.player.gold=Math.max(0,this.player.gold+effects.gold);
     if(effects.corruption) this.changeCorruption(effects.corruption);
+    if(this.state.regionId==='vampiric') {this.state.vampirePath=option.id;if(option.id==='accept')this.addItem('vampire_essence',1);}
     this.state.regionStatus[this.state.regionId]=option.id;
     this.state.pendingDecision=false;
     this.notify('Decisão registrada: '+option.label,'story');
@@ -464,8 +466,8 @@ export class GameEngine {
     const intro=region.intro.map(line=>({speaker:line[0],text:line[1]}));
     this.queueDialog(intro.length?intro:generic,'npc');
     this.state.storyFlags['talked_'+region.id]=true;
-    if(region.id==='heliaca'&&!this.state.storyFlags.quironTrained) {
-      this.state.storyFlags.quironTrained=false;
+    if(region.id==='heliaca'&&!this.state.storyFlags.quironIntroSeen) {
+      this.state.storyFlags.quironIntroSeen=true;
       this.queueDialog([{speaker:'Quíron',text:'Seu braço ainda não conhece o peso de uma espada. Aprenda a atacar, defender e esquivar. Depois enfrentarei você, não para matar, mas para testar sua disciplina.'}],'training-intro');
     }
   }
@@ -495,6 +497,7 @@ export class GameEngine {
     const choice=quest.choices.find(c=>c.id===choiceId);
     if(!choice) return false;
     this.applyEffects(choice.effects);
+    if(id==='re2'&&choiceId==='remember') this.state.storyFlags.arturTruth=true;
     this.gainXp(quest.reward.xp||30);this.player.gold+=quest.reward.gold||0;
     if(quest.reward.item) this.addItemByName(quest.reward.item);
     this.state.completedQuests.push(id);progress.active=false;progress.ready=false;progress.completed=true;
