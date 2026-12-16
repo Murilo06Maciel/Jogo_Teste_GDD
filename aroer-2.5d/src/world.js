@@ -1,6 +1,8 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js';
 import { REGIONS, NPCS, SIDE_QUESTS } from './content.js';
 
+const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+
 const PALETTES = {
   knight:'#61738a',rogue:'#51434d',mage:'#73527f',harpy:'#89765b',cultist:'#60405c',
   stone:'#8f8d82',spider:'#44343e',beast:'#8b6649',mummy:'#b6a078',giant:'#8eb2c1',
