@@ -629,7 +629,7 @@ export class GameEngine {
   }
   buy(id) {
     const item=ITEM_LIBRARY.find(x=>x.id===id);
-    if(!item||this.player.gold<item.value) return false;
+    if(!item) return false;
     const discount=(this.state.reputation[this.state.regionId]||0)>=3?0.85:1;
     const cost=Math.ceil(item.value*discount);
     if(this.player.gold<cost) return false;
