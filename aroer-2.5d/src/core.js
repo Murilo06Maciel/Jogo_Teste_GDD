@@ -38,7 +38,7 @@ export function createInitialState(name='Viajante') {
       weapon:'iron_sword',armor:null,inventory:{potion:3},skills:[],weaponName:'Espada de Treino',
       blocking:false,invulnerable:0,attackTimer:0,dodgeTimer:0,attackCooldown:0,staminaDelay:0,dead:false
     },
-    regionIndex:0,regionId:'aroer',settlementIndex:0,settlementName:REGIONS[0].settlements[0],chapter:0,room:'hub',inDungeon:false,dayTime:.28,gameTime:0,
+    regionIndex:0,regionId:'aroer',settlementIndex:3,settlementName:REGIONS[0].settlements[3],chapter:0,room:'hub',inDungeon:false,dayTime:.28,gameTime:0,
     enemies:[],boss:null,bossIndex:0,bossesDefeated:[],dungeonStage:'closed',pendingDecision:false,
     sideQuests:{},completedQuests:[],activeQuest:null,questProgress:{},
     reputation:freshRep(),alliances:[],regionStatus:{},corruption:0,vampirePath:'none',
