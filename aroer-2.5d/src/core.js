@@ -314,6 +314,8 @@ export class GameEngine {
       const selected=available.find(b=>b.id===bossId)||available[0];
       if(!selected) { this.finishRegion(); return false; }
       this.state.dungeonBossId=selected.id;
+    } else {
+      this.state.dungeonBossId=region.mainBoss.id;
     }
     this.state.inDungeon=true;this.state.room='dungeon';this.state.dungeonStage='gauntlet';
     this.state.enemies=[];
