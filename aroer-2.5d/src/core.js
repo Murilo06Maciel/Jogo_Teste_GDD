@@ -13,7 +13,7 @@ export function createInitialState(name='Viajante') {
       weapon:'iron_sword',armor:null,inventory:{potion:3},skills:[],weaponName:'Espada de Treino',
       blocking:false,invulnerable:0,attackTimer:0,dodgeTimer:0,attackCooldown:0,staminaDelay:0,dead:false
     },
-    regionIndex:0,regionId:'aroer',chapter:0,room:'hub',inDungeon:false,dayTime:.28,gameTime:0,
+    regionIndex:0,regionId:'aroer',settlementIndex:0,settlementName:REGIONS[0].settlements[0],chapter:0,room:'hub',inDungeon:false,dayTime:.28,gameTime:0,
     enemies:[],boss:null,bossIndex:0,bossesDefeated:[],dungeonStage:'closed',pendingDecision:false,
     sideQuests:{},completedQuests:[],activeQuest:null,questProgress:{},
     reputation:freshRep(),alliances:[],regionStatus:{},corruption:0,vampirePath:'none',
@@ -61,6 +61,9 @@ export class GameEngine {
     const merged={...base,...raw,player:{...base.player,...raw.player},reputation:{...base.reputation,...raw.reputation}};
     if (!REGIONS.some(region=>region.id===merged.regionId)) return base;
     merged.regionIndex=REGIONS.findIndex(region=>region.id===merged.regionId);
+    const settlements=REGIONS[merged.regionIndex].settlements;
+    merged.settlementIndex=Number.isInteger(merged.settlementIndex)?clamp(merged.settlementIndex,0,settlements.length-1):0;
+    merged.settlementName=settlements.includes(merged.settlementName)?merged.settlementName:settlements[merged.settlementIndex];
     merged.player.hp=clamp(Number(merged.player.hp)||1,1,merged.player.maxHp||100);
     merged.player.stamina=clamp(Number(merged.player.stamina)||0,0,merged.player.maxStamina||100);
     merged.corruption=clamp(Number(merged.corruption)||0,0,100);
@@ -405,7 +408,7 @@ export class GameEngine {
     if(this.state.regionIndex>=REGIONS.length-1) return;
     this.state.regionIndex++;
     const region=this.region;
-    this.state.regionId=region.id;this.state.inDungeon=false;this.state.room='hub';
+    this.state.regionId=region.id;this.state.settlementIndex=0;this.state.settlementName=region.settlements[0];this.state.inDungeon=false;this.state.room='hub';
     this.state.dungeonStage='closed';this.state.boss=null;this.state.enemies=[];
     this.player.x=0;this.player.z=9;this.player.hp=this.player.maxHp;this.player.stamina=this.player.maxStamina;
     this.state.chapter=Math.min(CHAPTERS.length-1,this.state.chapter+1);
@@ -416,6 +419,20 @@ export class GameEngine {
       ...region.intro.map(line=>({speaker:line[0],text:line[1]}))
     ],'region-intro');
     this.notify('Nova região: '+region.name,'story');
+  }
+  travelSettlement(name) {
+    if(this.state.inDungeon||this.state.pendingDecision||this.state.ending)return false;
+    const index=this.region.settlements.indexOf(name);
+    if(index<0)return false;
+    this.state.settlementIndex=index;
+    this.state.settlementName=name;
+    this.state.room='hub';
+    this.player.x=0;this.player.z=9;
+    this.player.attackTimer=0;this.player.attackCooldown=0;
+    this.state.enemies=[];this.state.boss=null;
+    this.emit('world',{type:'settlement-change',region:this.state.regionId,settlement:name});
+    this.notify('Você chegou a '+name+'.','story');
+    return true;
   }
   setEnding(ending) {
     const allies=this.state.alliances.length;
