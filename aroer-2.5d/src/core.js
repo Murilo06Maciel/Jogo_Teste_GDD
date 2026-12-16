@@ -341,7 +341,37 @@ export class GameEngine {
       }
       this.state.boss=null;this.spawnDungeonBoss();return;
     }
-    this.finishRegion();    if(this.state.regionId!=='return') this.emit('decision-ready',{decision:this.region.decision});
+    this.finishRegion();
+  }
+  finishRegion() {
+    this.state.boss=null;this.state.enemies=[];this.state.inDungeon=false;this.state.room='hub';
+    this.state.dungeonStage='complete';this.state.pendingDecision=true;
+    if(this.state.regionId==='aroer' && !this.state.storyFlags.quironTrained) {
+      this.state.storyFlags.quironTrained=false;
+      this.queueDialog([
+        {speaker:'Narrador',text:'O príncipe escapa da capital e cresce em uma vila distante. Artur fica para trás. Por muitos anos, o destino do capitão permanece desconhecido.'},
+        {speaker:'Narrador',text:'Na Helíaca, uma cidade foi tomada por criaturas e o príncipe percebe que coragem sem preparo não basta.'},
+        {speaker:'Nikos',text:'Procure Quíron. Ele pode ensinar você a lutar, mas não vai fazer isso por piedade.'}
+      ],'timeskip');
+    } else if(this.state.regionId==='heliaca') {
+      this.queueDialog([
+        {speaker:'Quíron',text:'Agora você trouxe as três provas. A cabeça de Medusa, a corrente de Cérbero e os chifres do Minotauro carregam o mesmo selo.'},
+        {speaker:'Quíron',text:'A cidade está em colapso. Talvez seja hora de ensinar pessoas comuns a se defenderem.'}
+      ],'quiron-return');
+      this.state.storyFlags.heliacaCitizens=true;
+    } else if(this.state.regionId==='vampiric') {
+      this.state.storyFlags.theronRevealed=true;
+      this.queueDialog([
+        {speaker:'Lorde Vampiro',text:'A Ordem me ofereceu registros e acesso. Eu ofereci a ela aquilo que desejava estudar: a transformação de um reino inteiro.'},
+        {speaker:'Narrador',text:'A passagem para Aroer se abre. O reino que você deixou para trás está agora sob o domínio da Ordem.'}
+      ],'return-home');
+    }
+    if(this.state.regionId==='return') {
+      this.state.pendingDecision=true;
+      this.emit('ending-ready',{options:this.region.decision.options});
+    } else {
+      this.emit('decision-ready',{decision:this.region.decision});
+    }
     this.notify('Guardião derrotado. A região aguarda sua decisão.','success');
   }
   makeDecision(optionId) {
