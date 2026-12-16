@@ -220,3 +220,13 @@ test('todos os seletores usados pela interface existem no HTML',()=>{
   }
   assert.deepEqual([...missing],[]);
 });
+
+
+test('reputação permite comprar com o preço já descontado',()=>{
+  const engine=newEngine();
+  engine.state.reputation.aroer=3;
+  engine.player.gold=16;
+  assert.equal(engine.buy('potion'),true);
+  assert.equal(engine.player.gold,0);
+  assert.equal(engine.player.inventory.potion,4);
+});
