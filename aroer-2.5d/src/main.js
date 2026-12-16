@@ -13,7 +13,7 @@ class AudioDirector {
     }
     if(this.context.state==='suspended')this.context.resume();
   }
-  setMuted(value) {this.enabled=!value;if(this.master)this.master.gain.setTargetAtTime(this.enabled?.08:0,this.context.currentTime,.12);}
+  setMuted(value) {const next=!value;if(this.enabled===next)return;this.enabled=next;if(this.master)this.master.gain.setTargetAtTime(next?0.08:0,this.context.currentTime,.12);}
   note(frequency,duration,volume,wave='sine',delay=0) {
     if(!this.context||!this.master||!this.enabled)return;
     const now=this.context.currentTime+delay;
