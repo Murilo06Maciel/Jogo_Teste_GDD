@@ -131,6 +131,7 @@ export class GameUI {
   }
   openPanel(name,focusId=null) {
     this.activePanel=name;
+    if((name==='menu'||name==='pause')&&!this.engine.state.paused)this.engine.pause();
     this.renderPanel(focusId);
     $('#panel-overlay').classList.remove('hidden');
   }
