@@ -29,6 +29,7 @@ export class GameUI {
     $('#dialog-close').addEventListener('click',()=>this.closeDialog());
     $('#panel-close').addEventListener('click',()=>this.closePanel());
     $('#name-start').addEventListener('click',()=>this.startGame());
+    $('#name-continue').addEventListener('click',()=>this.continueGame());
     $('#name-input').addEventListener('keydown',event=>{if(event.key==='Enter')this.startGame();});
     $('#ending-restart').addEventListener('click',()=>location.reload());
   }
@@ -39,6 +40,7 @@ export class GameUI {
     this.engine.on('ending-ready',payload=>this.queueModal({type:'ending-choice',options:payload.options}));
     this.engine.on('ending',payload=>this.showEnding(payload.ending));
     this.engine.on('merchant',()=>this.openPanel('merchant'));
+    this.engine.on('questboard',()=>this.openPanel('quests'));
     this.engine.on('skills',()=>this.openPanel('skills'));
     this.engine.on('quest-detail',payload=>this.openPanel('quests',payload.quest.id));
     this.engine.on('quest-completed',()=>this.renderPanel());
@@ -56,6 +58,14 @@ export class GameUI {
     this.render(this.engine.state);
     this.openDialog({lines:this.engine.state.dialogHistory.length?[]:[],tag:'intro'});
   }
+  continueGame() {
+    const saved=this.engine.constructor.readSave();
+    if(!saved){this.toast('Nenhum salvamento encontrado.','warning');return;}
+    this.engine.state=this.engine.validateState(saved);
+    $('#name-screen').classList.add('hidden');$('#game-shell').classList.remove('hidden');
+    this.render(this.engine.state);
+    this.openDialog({lines:[{speaker:'Narrador',text:'A jornada foi retomada do último ponto salvo.'}],tag:'load'});
+  }
   handleAction(action,id,choice) {
     const e=this.engine;
     if(action==='panel')this.openPanel(id);
@@ -69,7 +79,7 @@ export class GameUI {
     if(action==='decision'){e.makeDecision(id);this.closePanel();this.render(e.state);}
     if(action==='collect-objective'){e.collectObjective(id);this.renderPanel();}
     if(action==='save'){try{e.save();this.toast('Jogo salvo neste navegador.','success');}catch(error){this.toast('Não foi possível salvar: '+error.message,'warning');}}
-    if(action==='load'){const saved=e.constructor.fromSave();if(saved){location.reload();}else this.toast('Nenhum salvamento válido encontrado.','warning');}
+    if(action==='load'){this.continueGame();}
     if(action==='pause'){e.pause();}
     if(action==='resume'){e.resume();}
     if(action==='mute'){e.state.muted=!e.state.muted;this.toast(e.state.muted?'Áudio desativado.':'Áudio ativado.');this.renderPanel();}
@@ -127,10 +137,20 @@ export class GameUI {
   }
   renderPanel(focusId=null) {
     const s=this.engine.state,p=s.player,r=this.engine.region;
-    const titleMap={menu:'Pausa',map:'Mapa do Continente',quests:'Missões',journal:'Diário de Jornada',inventory:'Inventário',skills:'Habilidades',diplomacy:'Diplomacia e Reputação',merchant:'Comerciante',pause:'Pausado'};
+    const titleMap={menu:'Pausa',map:'Mapa do Continente',quests:'Missões',journal:'Diário de Jornada',inventory:'Inventário',skills:'Habilidades',diplomacy:'Diplomacia e Reputação',merchant:'Comerciante',pause:'Pausado',dungeon:'Dungeons da região'};
     $('#panel-title').textContent=titleMap[this.activePanel]||'AROER';
     $('#panel-subtitle').textContent=r.name+' · '+(r.chapter||'Jornada');
     let html='';
+    if(this.activePanel==='dungeon') {
+      if(s.regionId==='heliaca') {
+        const bosses=r.bosses||[];
+        html='<p class="panel-lead">Quíron exige seu teste de disciplina antes das provas. Cada guardião ocupa uma dungeon própria.</p>';
+        if(!s.storyFlags.quironTrial) html+='<article class="quest-card"><h3>Teste de Quíron</h3><p>Um duelo de treinamento. Vença para receber a espada e a armadura que marcam o início de sua jornada.</p><button class="primary" data-action="start-quiron">Iniciar teste</button></article>';
+        html+=bosses.map(b=>'<article class="quest-card"><h3>'+escapeHtml(b.name)+'</h3><p>'+escapeHtml(b.arena)+' · '+escapeHtml(b.title)+'</p><span class="status">'+(s.bossesDefeated.includes(b.id)?'Prova concluída':'Disponível')+'</span>'+(s.bossesDefeated.includes(b.id)?'':'<button data-action="start-dungeon" data-id="'+b.id+'">Entrar na dungeon</button>')+'</article>').join('');
+      } else {
+        html='<p class="panel-lead">Entre na dungeon desta região. Derrote as criaturas que guardam o caminho e alcance o chefe.</p><article class="quest-card"><h3>'+escapeHtml(r.dungeon)+'</h3><p>'+escapeHtml(r.mainBoss?.title||'Confronto principal')+'</p><button class="primary" data-action="start-dungeon">Entrar na dungeon</button></article>';
+      }
+    }
     if(this.activePanel==='menu'||this.activePanel==='pause') {
       html='<div class="menu-grid">'+
         '<button data-action="panel" data-id="map">Mapa do Continente</button>'+
