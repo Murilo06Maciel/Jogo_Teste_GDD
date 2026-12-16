@@ -1974,7 +1974,7 @@ class WorldRenderer {
   }
   updateLighting(state,dt) {
     const t=state.dayTime||0;
-    const daylight=smooth(clamp((Math.sin((t-.23)*Math.PI*2)+.25)*.75,0,1));
+    const daylight=smooth(worldClamp((Math.sin((t-.23)*Math.PI*2)+.25)*.75,0,1));
     const region=REGIONS[state.regionIndex]||REGIONS[0];
     const nightColor=new THREE.Color(0x171d31),dayColor=new THREE.Color(0x91a7b9);
     this.scene.background=nightColor.clone().lerp(dayColor,daylight);
