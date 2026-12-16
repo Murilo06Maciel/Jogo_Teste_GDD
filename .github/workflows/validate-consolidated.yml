@@ -13,40 +13,31 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Verificar estrutura de arquivo único
+      - name: Verificar estrutura e sintaxe
         run: |
           test -f index.html
           test -f README.md
           test "$(find . -mindepth 1 -maxdepth 1 -type d ! -name .git ! -name .github | wc -l)" -eq 0
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
-          const html = fs.readFileSync('index.html', 'utf8');
-          const marker = '<script type="module>';
+          const html = fs.readFileSync('index.html','utf8');
+          const marker = '<script type="module">';
           const start = html.indexOf(marker);
-          const end = html.indexOf('</script>', start);
-          if (start < 0 || end < 0) throw new Error('Módulo principal não encontrado');
-          const source = html.slice(start + marker.length, end);
-          if (html.includes('./src/') || html.includes('./styles.css')) throw new Error('Ainda existem referências locais externas');
-          const required = ['class GameEngine','class WorldRenderer','class GameUI','const REGIONS','const SIDE_QUESTS','const BOSS_LIBRARY','const ITEM_LIBRARY','const SKILL_TREES'];
-          for (const token of required) if (!source.includes(token)) throw new Error('Conteúdo ausente: '+token);
-          const regionIds = ['aroer','heliaca','egypt','nordic','darach','creatures','troll','vampiric','return'];
-          for (const id of regionIds) if (!source.includes("id:'"+id+"'")) throw new Error('Região ausente: '+id);
+          const end = html.indexOf('</script>',start);
+          if (start < 0 || end < 0) throw new Error('Módulo não encontrado');
+          const source = html.slice(start + marker.length,end);
+          if (html.includes('./src/') || html.includes('./styles.css')) throw new Error('Referência local externa encontrada');
+          for (const token of ['class GameEngine','class WorldRenderer','class GameUI','const REGIONS','const SIDE_QUESTS','const BOSS_LIBRARY','const ITEM_LIBRARY','const SKILL_TREES']) {
+            if (!source.includes(token)) throw new Error('Conteúdo ausente: '+token);
+          }
+          for (const id of ['aroer','heliaca','egypt','nordic','darach','creatures','troll','vampiric','return']) {
+            if (!source.includes("id:'"+id+"'")) throw new Error('Região ausente: '+id);
+          }
           fs.writeFileSync('/tmp/aroer-module.mjs',source);
-          console.log('Estrutura, módulo, classes, dados e nove regiões: OK');
+          console.log('Estrutura e nove regiões: OK');
           NODE
           node --check /tmp/aroer-module.mjs
-      - name: Smoke test em navegador Chromium
-                - name: Validar sintaxe do módulo
-        run: |
-          node --experimental-vm-modules --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          import vm from 'node:vm';
-          const html = fs.readFileSync('index.html','utf8');
-          const source = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-          new vm.SourceTextModule(source);
-          console.log('Sintaxe do módulo ES: OK');
-          NODE
-      - name: Smoke test em navegador Chromium
+      - name: Smoke test Chromium
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
@@ -54,13 +45,17 @@ jobs:
           import { chromium } from 'playwright';
           import { spawn } from 'node:child_process';
           import assert from 'node:assert/strict';
-          const server=spawn('python3',['-m','http.server','4173','--bind','127.0.0.1'],{stdio:'ignore'});
+          const server = spawn('python3',['-m','http.server','4173','--bind','127.0.0.1'],{stdio:'ignore'});
           let browser;
-          const errors=[];
+          const errors = [];
           try {
             await new Promise((resolve,reject)=>{
-              const start=Date.now();
-              const poll=async()=>{try{const r=await fetch('http://127.0.0.1:4173/');if(r.ok)return resolve();}catch{}if(Date.now()-start>15000)return reject(new Error('Servidor não iniciou'));setTimeout(poll,200);};
+              const started=Date.now();
+              const poll=async()=>{
+                try { if((await fetch('http://127.0.0.1:4173/')).ok) return resolve(); } catch {}
+                if(Date.now()-started>15000) return reject(new Error('Servidor local não iniciou'));
+                setTimeout(poll,200);
+              };
               poll();
             });
             browser=await chromium.launch({headless:true,args:['--no-sandbox','--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']});
@@ -73,14 +68,15 @@ jobs:
             await page.locator('#name-start').click();
             await page.locator('#game-shell:not(.hidden)').waitFor({timeout:30000});
             await page.waitForTimeout(2500);
-            assert.ok(await page.locator('#world-root canvas').count(),'Canvas/WebGL deve ser criado');
+            assert.ok(await page.locator('#world-root canvas').count(),'Canvas 3D não foi criado');
             await page.locator('#btn-map').click();
-            await page.waitForTimeout(250);
-            assert.ok(await page.locator('#panel-overlay:not(.hidden)').count(),'Painel do mapa deve abrir');
+            await page.locator('#panel-overlay:not(.hidden)').waitFor({timeout:5000});
             await page.locator('#panel-close').click();
-            await page.waitForTimeout(250);
-            assert.ok(errors.length===0,'Erros de navegador: '+errors.join(' | '));
-            console.log('Browser smoke test: OK — título, iniciar campanha, renderização 3D, mapa e UI.');
-          } finally {if(browser)await browser.close();server.kill('SIGTERM');}
+            assert.equal(errors.length,0,'Erros no navegador: '+errors.join(' | '));
+            console.log('Smoke test: título, nova campanha, renderização 3D e painel de mapa: OK');
+          } finally {
+            if(browser) await browser.close();
+            server.kill('SIGTERM');
+          }
           NODE
           node /tmp/aroer-smoke.mjs
