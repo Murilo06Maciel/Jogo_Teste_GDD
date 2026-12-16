@@ -137,6 +137,7 @@ export class GameUI {
     $('#panel-overlay').classList.remove('hidden');
   }
   closePanel() {
+    if(this.activePanel==='decision'&&this.engine.state.pendingDecision){this.toast('Escolha uma opção para continuar a jornada.','warning');return;}
     this.activePanel='';$('#panel-overlay').classList.add('hidden');
     if(this.engine.state.paused)this.engine.resume();
   }
