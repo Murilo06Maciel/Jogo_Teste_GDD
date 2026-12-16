@@ -192,3 +192,16 @@ test('um save feito durante a pausa é retomado em estado ativo',()=>{
     if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous;
   }
 });
+
+
+test('colisões impedem atravessar obstáculos e preservam movimento por eixo livre',()=>{
+  const engine=newEngine();
+  engine.state.regionId='heliaca';engine.state.regionIndex=1;
+  engine.state.inDungeon=true;engine.state.dungeonBossId='minotaur';
+  assert.equal(engine.isBlockedPosition(10,-4,.5),true);
+  assert.equal(engine.isBlockedPosition(0,-4,.5),false);
+  engine.player.x=8;engine.player.z=-4;engine.player.speed=7.5;
+  engine.tick(.04,{movement:{x:1,z:1}});
+  assert.ok(engine.player.z>-4,'deve deslizar pelo eixo livre');
+  assert.ok(engine.player.x<10,'não deve atravessar a parede');
+});
