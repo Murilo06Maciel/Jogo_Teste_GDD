@@ -345,6 +345,26 @@ export class WorldRenderer {
       this.sun.color.set(state.corruption>65?0xe68ab5:0xffdfab);
     } else this.sun.color.set(0xffdfab);
   }
+  updateMarkers(state) {
+    const quests=Object.entries(state.questProgress||{}).map(([id,p])=>id+':'+p.count+':'+p.active+':'+p.ready).join('|');
+    const key=state.regionId+'|'+state.inDungeon+'|'+quests;
+    if(key===this.markerKey)return;
+    this.markerKey=key;
+    while(this.markerGroup.children.length) {
+      const child=this.markerGroup.children.pop();child.parent=null;
+      if(child.geometry)child.geometry.dispose();
+      if(child.material)child.material.dispose();
+    }
+    this.markerObjects.clear();
+    for(const marker of this.getInteractiveMarkers(state)) {
+      if(marker.type!=='objective')continue;
+      const orb=new THREE.Mesh(new THREE.OctahedronGeometry(.42),new THREE.MeshStandardMaterial({color:0xf0c86f,emissive:0xa8782e,emissiveIntensity:1.4,metalness:.25,roughness:.35}));
+      orb.position.set(marker.x,.75,marker.z);orb.userData.markerId=marker.id;this.markerGroup.add(orb);
+      const ring=new THREE.Mesh(new THREE.RingGeometry(.48,.58,28),new THREE.MeshBasicMaterial({color:0xe8bb63,transparent:true,opacity:.8,side:THREE.DoubleSide}));
+      ring.rotation.x=-Math.PI/2;ring.position.set(marker.x,.06,marker.z);this.markerGroup.add(ring);
+      this.markerObjects.set(marker.id,{orb,ring});
+    }
+  }
   addEffect(effect) {
     const profane=effect.type==='profane'||effect.type==='boss-telegraph';
     const count=profane?18:9;
