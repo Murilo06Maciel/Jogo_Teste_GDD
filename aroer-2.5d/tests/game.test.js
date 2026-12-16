@@ -164,3 +164,31 @@ test('os 28 assentamentos podem ser visitados dentro de suas regiões',()=>{
   assert.equal(engine.state.settlementIndex,1);
   assert.equal(engine.travelSettlement('Castelo Noctis (Sede do Lorde Vampiro)'),false);
 });
+
+
+test('a missão das criptas pode revelar o destino de Artur',()=>{
+  const engine=newEngine();
+  engine.state.regionIndex=8;engine.state.regionId='return';
+  engine.state.questProgress.re2={active:true,ready:true,count:2,goalCount:2};
+  let received='';
+  engine.on('dialog',payload=>{received=payload.lines.map(line=>line.text).join(' ')});
+  assert.equal(engine.resolveQuest('re2','remember'),true);
+  assert.equal(engine.state.storyFlags.arturTruth,true);
+  assert.match(received,/capturado/);
+  assert.match(received,/executado/);
+});
+
+test('um save feito durante a pausa é retomado em estado ativo',()=>{
+  const map=new Map();
+  const storage={getItem:key=>map.get(key)||null,setItem:(key,value)=>map.set(key,value)};
+  const previous=globalThis.localStorage;globalThis.localStorage=storage;
+  try {
+    const engine=newEngine();engine.pause();engine.save();
+    const data=GameEngine.readSave(storage);
+    assert.equal(data.paused,false);
+    const restored=new GameEngine(data);
+    assert.equal(restored.state.paused,false);
+  } finally {
+    if(previous===undefined)delete globalThis.localStorage;else globalThis.localStorage=previous;
+  }
+});
