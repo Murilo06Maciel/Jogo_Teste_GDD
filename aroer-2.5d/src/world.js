@@ -192,7 +192,7 @@ export class WorldRenderer {
     this.sun=new THREE.DirectionalLight(0xffdfab,2.2);this.sun.position.set(-12,25,10);this.sun.castShadow=true;
     this.sun.shadow.mapSize.set(2048,2048);this.sun.shadow.camera.left=-32;this.sun.shadow.camera.right=32;
     this.sun.shadow.camera.top=32;this.sun.shadow.camera.bottom=-32;this.scene.add(this.sun);
-    this.torchLights=[];this.actorSprites=new Map();this.labelSprites=[];this.effects=[];
+    this.torchLights=[];this.actorSprites=new Map();this.labelSprites=[];this.effects=[];this.markerGroup=new THREE.Group();this.markerObjects=new Map();this.markerKey='';
     this.stateKey='';this.time=0;this.hero=null;this.playerTexture=null;this.resize();
     this.onResize=()=>this.resize();window.addEventListener('resize',this.onResize);
   }
@@ -213,7 +213,7 @@ export class WorldRenderer {
       }
     }
   }
-  build(region,dungeon=false) {
+  build(region,dungeon=false,bossId=null) {
     this.clearGroup(this.worldGroup);this.clearGroup(this.actorGroup);
     this.actorSprites.clear();this.labelSprites=[];
     makeGround(region,this.worldGroup,dungeon);
@@ -233,7 +233,7 @@ export class WorldRenderer {
       const light=new THREE.PointLight(dungeon?region.palette.magic:0xff9a4e,dungeon?2.5:1.6,13,2);
       light.position.set(x,2.2,z);this.worldGroup.add(light);this.torchLights.push({light,flame,phase:i});
     }
-    this.spawnHero();this.addStaticActors(region);
+    this.spawnHero();this.addStaticActors(region,dungeon);
     if(dungeon) {
       const sigil=new THREE.Mesh(new THREE.RingGeometry(2.2,2.7,48),new THREE.MeshBasicMaterial({color:region.palette.magic,transparent:true,opacity:.5,side:THREE.DoubleSide}));
       sigil.rotation.x=-Math.PI/2;sigil.position.set(0,.07,-5);this.worldGroup.add(sigil);
@@ -242,7 +242,8 @@ export class WorldRenderer {
         const a=i*Math.PI/3;orb.position.set(Math.cos(a)*4,.8,Math.sin(a)*4-5);this.worldGroup.add(orb);
       }
     }
-    this.stateKey=region.id+(dungeon?'-dungeon':'-hub');
+    this.markerGroup=new THREE.Group();this.worldGroup.add(this.markerGroup);this.markerObjects.clear();this.markerKey='';
+    this.stateKey=region.id+(dungeon?'-dungeon-'+(bossId||'main'):'-hub');
   }
   spawnHero() {
     const texture=spriteSheet('hero','#7d2937',this.heroGear||'#536d9e');
@@ -282,7 +283,9 @@ export class WorldRenderer {
     if(!this.hero)return;
     const p=state.player;this.hero.position.set(p.x,.02,p.z);this.heroLabel.position.set(p.x,3.25,p.z);
     const frame=Math.floor(this.time*7)%4;
-    this.playerTexture.offset.set(frame*.25,.75);
+    const angle=((p.facing||0)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+    const row=angle<Math.PI/4||angle>=Math.PI*7/4?0:angle<Math.PI*3/4?1:angle<Math.PI*5/4?2:3;
+    this.playerTexture.offset.set(frame*.25,.75-row*.25);
     this.hero.material.map=this.playerTexture;
     const corrupt=state.corruption||0;
     this.hero.material.color.set(corrupt>65?0xd0a2cd:0xffffff);
@@ -346,9 +349,9 @@ export class WorldRenderer {
   update(state,dt) {
     this.time+=dt;
     const region=REGIONS[state.regionIndex]||REGIONS[0];
-    const key=region.id+(state.inDungeon?'-dungeon':'-hub');
-    if(this.stateKey!==key)this.build(region,state.inDungeon);
-    this.updateActors(state,dt);this.updateLighting(state,dt);
+    const key=region.id+(state.inDungeon?'-dungeon-'+(state.boss?.id||state.dungeonBossId||'main'):'-hub');
+    if(this.stateKey!==key)this.build(region,state.inDungeon,state.boss?.id||state.dungeonBossId||null);
+    this.updateActors(state,dt);this.updateLighting(state,dt);this.updateMarkers(state);
     const p=state.player;
     const cameraTarget=new THREE.Vector3(p.x+6,0,p.z+7);
     const desired=new THREE.Vector3(p.x+17,24,p.z+20);
@@ -366,6 +369,7 @@ export class WorldRenderer {
       items.push({id:'merchant',x:-11,z:4,label:'Comerciante',type:'merchant'});
       items.push({id:'training',x:11,z:5,label:'Treinamento / Habilidades',type:'training'});
       items.push({id:'questboard',x:0,z:12,label:'Mural de missões',type:'questboard'});
+      NPCS.filter(n=>n.region===state.regionId).forEach((npc,index)=>items.push({id:npc.id,x:Number.isFinite(npc.x)?npc.x:((index%3)-1)*7,z:Number.isFinite(npc.z)?npc.z:5+Math.floor(index/3)*2,label:npc.name,type:'npc'}));
       for(const quest of SIDE_QUESTS.filter(q=>q.region===state.regionId)) {
         const progress=state.questProgress[quest.id];
         if(progress?.active&&!progress.ready) {
@@ -373,7 +377,7 @@ export class WorldRenderer {
         }
       }
     } else {
-      items.push({id:'exit',x:0,z:16,label:'Sair da dungeon',type:'portal'});
+      items.push({id:'exit',x:0,z:16,label:'Sair da dungeon',type:'exit'});
     }
     return items;
   }
