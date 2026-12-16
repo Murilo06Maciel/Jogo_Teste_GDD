@@ -515,7 +515,13 @@ export class GameEngine {
     const choice=quest.choices.find(c=>c.id===choiceId);
     if(!choice) return false;
     this.applyEffects(choice.effects);
-    if(id==='re2'&&choiceId==='remember') this.state.storyFlags.arturTruth=true;
+    if(id==='re2'&&choiceId==='remember') {
+      this.state.storyFlags.arturTruth=true;
+      this.queueDialog([
+        {speaker:'Narrador',text:'O registro confirma o que o príncipe temia: Artur foi capturado depois de permanecer no portão e foi executado pela Ordem. O capitão não abandonou o herdeiro; comprou com a própria vida o tempo necessário para a fuga.'},
+        {speaker:'Príncipe',text:'Ele ficou para que eu pudesse viver. Agora sei a verdade. Não vou transformar seu sacrifício em mais uma desculpa para buscar vingança.'}
+      ],'artur-truth');
+    }
     this.gainXp(quest.reward.xp||30);this.player.gold+=quest.reward.gold||0;
     if(quest.reward.item) this.addItemByName(quest.reward.item);
     this.state.completedQuests.push(id);progress.active=false;progress.ready=false;progress.completed=true;
