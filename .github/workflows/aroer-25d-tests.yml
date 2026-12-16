@@ -34,3 +34,9 @@ jobs:
           node --check src/main.js
       - name: Executar testes do núcleo
         run: npm test
+      - name: Instalar Playwright e Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Testar inicialização do jogo no navegador
+        run: npm run test:browser
