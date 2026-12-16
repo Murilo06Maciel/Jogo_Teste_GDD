@@ -1,0 +1,13 @@
+{
+  "name": "aroer-principe-exilado-2-5d",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Nova edição independente 2.5D de AROER: O Príncipe Exilado",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
