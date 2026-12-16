@@ -9,7 +9,7 @@ function newEngine(name='Teste') {
   return engine;
 }
 function oneHit(engine) {
-  engine.player.x=0;engine.player.z=-4;engine.player.damage=500;engine.player.stamina=100;
+  engine.player.x=0;engine.player.z=-4;engine.player.damage=500;engine.player.stamina=100;engine.player.attackCooldown=0;engine.player.dodgeTimer=0;
   engine.attack(false);
 }
 
@@ -152,4 +152,15 @@ test('derrota durante uma horda reinicia inimigos sem softlock',()=>{
   engine.state.player.hp=1;engine.damagePlayer(100,{x:0,z:0});
   assert.ok(engine.state.inDungeon);assert.ok(engine.state.enemies.length>0);
   assert.equal(engine.player.hp,engine.player.maxHp);
+});
+
+
+test('os 28 assentamentos podem ser visitados dentro de suas regiões',()=>{
+  const engine=newEngine();
+  const totals=REGIONS.slice(0,8).reduce((sum,region)=>sum+region.settlements.length,0);
+  assert.equal(totals,28);
+  assert.equal(engine.travelSettlement('Valedouro (Cidade Comercial)'),true);
+  assert.equal(engine.state.settlementName,'Valedouro (Cidade Comercial)');
+  assert.equal(engine.state.settlementIndex,1);
+  assert.equal(engine.travelSettlement('Castelo Noctis (Sede do Lorde Vampiro)'),false);
 });
