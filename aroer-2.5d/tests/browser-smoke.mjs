@@ -26,21 +26,26 @@ try {
     args:['--no-sandbox','--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']
   });
   const page=await browser.newPage({viewport:{width:1365,height:850}});
-  page.on('pageerror',error=>errors.push(error.message));
+  page.on('pageerror',error=>errors.push('PAGE: '+error.message));
+  page.on('console',message=>{if(message.type()==='error')errors.push('CONSOLE: '+message.text());});
   await page.goto('http://127.0.0.1:'+port+'/',{waitUntil:'domcontentloaded',timeout:45000});
   await page.locator('#name-screen').waitFor({state:'visible',timeout:15000});
   await page.locator('#name-input').fill('Príncipe CI');
   await page.locator('#name-start').click();
-  await page.locator('#game-shell').waitFor({state:'visible',timeout:15000});
+  try {
+    await page.locator('#game-shell').waitFor({state:'visible',timeout:15000});
+  } catch(error) {
+    throw new Error('O jogo não abriu após o clique em Iniciar jornada. '+errors.join(' | ')+' | '+error.message);
+  }
   await page.locator('#world-root canvas').waitFor({state:'attached',timeout:15000});
   for(let i=0;i<12;i++) {
     const visible=await page.locator('#dialog-overlay').evaluate(el=>!el.classList.contains('hidden'));
     if(!visible)break;
     await page.locator('#dialog-next').click();
   }
-  await page.waitForFunction(()=>document.querySelector('#dialog-overlay')?.classList.contains('hidden'),{timeout:10000});
+  await page.waitForFunction(()=>document.querySelector('#dialog-overlay')?.classList.contains('hidden'),null,{timeout:10000});
   await page.keyboard.press('m');
-  await page.waitForFunction(()=>!document.querySelector('#panel-overlay')?.classList.contains('hidden'),{timeout:10000});
+  await page.waitForFunction(()=>!document.querySelector('#panel-overlay')?.classList.contains('hidden'),null,{timeout:10000});
   const mapText=await page.locator('#panel-content').innerText();
   assert.match(mapText,/Capital de Aroer/,'mapa deve mostrar os assentamentos da região atual');
   await page.locator('#panel-close').click();
