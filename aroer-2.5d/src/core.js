@@ -61,6 +61,7 @@ export class GameEngine {
     const merged={...base,...raw,player:{...base.player,...raw.player},reputation:{...base.reputation,...raw.reputation}};
     if (!REGIONS.some(region=>region.id===merged.regionId)) return base;
     merged.regionIndex=REGIONS.findIndex(region=>region.id===merged.regionId);
+    merged.paused=false;
     const settlements=REGIONS[merged.regionIndex].settlements;
     merged.settlementIndex=Number.isInteger(merged.settlementIndex)?clamp(merged.settlementIndex,0,settlements.length-1):0;
     merged.settlementName=settlements.includes(merged.settlementName)?merged.settlementName:settlements[merged.settlementIndex];
@@ -608,6 +609,7 @@ export class GameEngine {
   setTime(value) {this.state.dayTime=((value%1)+1)%1;}
   save() {
     const snapshot=clone(this.state);
+    snapshot.paused=false;
     snapshot.savedAt=new Date().toISOString();
     localStorage.setItem('aroer_25d_save_v2',JSON.stringify(snapshot));
     return snapshot;
