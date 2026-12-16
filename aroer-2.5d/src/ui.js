@@ -10,6 +10,7 @@ export class GameUI {
     this.pendingModal=null;this.activePanel='';this.lastRender=0;
     this.root=$('#ui-root');
     this.bindEvents();this.bindEngine();
+    if(this.engine.constructor.readSave()) $('#name-continue').classList.remove('hidden');
   }
   bindEvents() {
     this.root.addEventListener('click',event=>{
