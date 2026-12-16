@@ -82,7 +82,7 @@ export class GameUI {
     if(action==='save'){try{e.save();this.toast('Jogo salvo neste navegador.','success');}catch(error){this.toast('Não foi possível salvar: '+error.message,'warning');}}
     if(action==='load'){this.continueGame();}
     if(action==='pause'){e.pause();}
-    if(action==='resume'){e.resume();}
+    if(action==='resume'){e.resume();this.closePanel();}
     if(action==='mute'){e.state.muted=!e.state.muted;this.toast(e.state.muted?'Áudio desativado.':'Áudio ativado.');this.renderPanel();}
     if(action==='start-quiron'){e.startQuironTrial();this.closePanel();}
     if(action==='start-dungeon'){e.startDungeon(id||null);this.closePanel();}
@@ -135,6 +135,7 @@ export class GameUI {
   }
   closePanel() {
     this.activePanel='';$('#panel-overlay').classList.add('hidden');
+    if(this.engine.state.paused)this.engine.resume();
   }
   renderPanel(focusId=null) {
     const s=this.engine.state,p=s.player,r=this.engine.region;
