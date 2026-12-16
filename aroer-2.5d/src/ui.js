@@ -120,6 +120,7 @@ export class GameUI {
     this.showDecision(modal);
   }
   showDecision(modal) {
+    this.activePanel='decision';
     const isEnding=modal.type==='ending-choice';
     const title=isEnding?'O Trono de Aroer':modal.decision?.title||'Uma decisão para a região';
     const description=isEnding?'Theron caiu. O poder que resta agora está em suas mãos.':'A região foi libertada do domínio imediato da ameaça. O que você fará com o futuro dela?';
