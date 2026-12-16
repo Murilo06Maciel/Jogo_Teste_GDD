@@ -617,7 +617,7 @@ const Game={
   rp(){const p=this.player;p.reset();p.maxHp=100+this.armorBonus;p.hp=p.maxHp},
   initCastle(){
     this.mode='castle';this.duel=false;this.young=true;this.boss=DUMMY;this.armed=true;this.nightTrig=false;this.guardCall=false;this.guardN=null;this.visitedOut=false;this.playerName='';
-    this.armorBonus=0;this.trophies=[];this.venda=false;this.blind=false;this.quests={};this.track=0;this.guards=[];this.heliaAttack=false;this.villageAlert=false;this.warrior=false;this.wooden=false;this.ascent=false;this.qStage=0;this.sanctIntro=false;this.crit=[];this.pots=0;this.potMax=3;this.berriesOn=false;this.tq={};this.pend=[];this.tgt=[];this.campNpcs=[];this.tqTr=0;this.afin={rac:0,trad:0,sob:0};this.loreSeen={};this.haz=[];this.bq={me:0,cn:0,ec:0,cm:0};this.honey=0;this.cakes=0;
+    this.armorBonus=0;this.trophies=[];this.venda=false;this.blind=false;this.quests={};this.perks={};this.track=0;this.guards=[];this.heliaAttack=false;this.villageAlert=false;this.warrior=false;this.wooden=false;this.ascent=false;this.qStage=0;this.sanctIntro=false;this.crit=[];this.pots=0;this.potMax=3;this.berriesOn=false;this.tq={};this.pend=[];this.tgt=[];this.campNpcs=[];this.tqTr=0;this.afin={rac:0,trad:0,sob:0};this.loreSeen={};this.haz=[];this.bq={me:0,cn:0,ec:0,cm:0};this.honey=0;this.cakes=0;
     this.allNpcs=mkNpcs();
     this.king=new NPC(KING_DEF);this.arturN=new NPC(ARTUR_ESC);this.orderN=new NPC({room:'gate',x:235,y:330,name:'Comandante Traidor',mute:true,wp:'spear',pal:PAL_L,lines:['']});this.quironN=new NPC(QUI_DEF);this.lord=this.lord||new OrderLord();
     this.player.reset();this.hitstop=0;this.shake=0;this.endT=0;this.msgT=0;this.result='';
@@ -728,10 +728,10 @@ const Game={
     const nx=QUESTS.find(x=>this.qs(x.id).s==='act');this.track=nx?nx.id:0;
     if(q.id===1){this.state='dialogue';
       askChoice('O diário revela que o herói era apenas um estrategista astuto',['Entregar o diário a Leandro (+Influência Racionalista)','Esconder o diário (+Apreço Tradicionalista)'],i=>{
-        if(i===0)pk.rac=(pk.rac||0)+1;else pk.trad=(pk.trad||0)+1;
+        if(i===0){pk.rac=(pk.rac||0)+1;this.addAfin('rac')}else{pk.trad=(pk.trad||0)+1;this.addAfin('trad')}
         toast(i===0?'+Influência Racionalista':'+Apreço Tradicionalista');this.state='explore'});return}
     const R=QREW[q.id];if(!R)return;
-    Object.assign(pk,R.set);if(R.rac)pk.rac=(pk.rac||0)+1;if(R.trad)pk.trad=(pk.trad||0)+1;
+    Object.assign(pk,R.set);if(R.rac){pk.rac=(pk.rac||0)+1;this.addAfin('rac')}if(R.trad){pk.trad=(pk.trad||0)+1;this.addAfin('trad')}
     setTimeout(()=>toast(R.msg),2500);
   },
   perkList(){const p=this.perks||{},o=[];
